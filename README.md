@@ -11,9 +11,9 @@ https://github.com/user-attachments/assets/83200e64-08d4-444a-adb7-5c56df30a18a
 An e-ink-optimized planner, calendar, task, PARA, and note workspace for Supernote.
 
 > [!WARNING]
-> This version requires the newest Supernote Plugin Preview firmware:
-> **Chauvet 3.29.43 Beta** for Manta / Nomad or **Chauvet 2.26.40 Beta** for A5 X / A6 X.
-> It will not open on earlier system versions.
+> This version is built on sn-plugin-lib 0.2.3 and needs the official plugin firmware:
+> **Chauvet 3.31.45 Beta** for Manta / Nomad or **Chauvet 2.28.42 Beta** for A5 X / A6 X.
+> On earlier system versions, use SNFolio 0.1.36.
 
 ## Start Here
 
