@@ -16,6 +16,8 @@ type Props = {
   firstRun?: boolean;
   /** Leave the guide and go back to where the user was. */
   onDone: () => void;
+  /** Open the Version History. When given, Contents ends with a Version History row. */
+  onOpenVersionHistory?: () => void;
 };
 
 /**
@@ -23,7 +25,7 @@ type Props = {
  * because scrolling ghosts on e-ink. The body still sits in a ScrollView so that a page
  * which turns out too long for a small screen can be reached rather than cut off.
  */
-export function HelpScreen({initialTopicId, firstRun = false, onDone}: Props) {
+export function HelpScreen({initialTopicId, firstRun = false, onDone, onOpenVersionHistory}: Props) {
   const [topicId, setTopicId] = useState<HelpTopicId | null>(initialTopicId);
   const [pageIndex, setPageIndex] = useState(0);
 
@@ -62,6 +64,15 @@ export function HelpScreen({initialTopicId, firstRun = false, onDone}: Props) {
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
+          {onOpenVersionHistory ? (
+            <Pressable onPress={onOpenVersionHistory} style={styles.topicRow}>
+              <View style={styles.topicText}>
+                <Text style={styles.topicTitle}>Version History</Text>
+                <Text style={styles.topicSummary}>Every version of SNFolio and what changed in it</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.version}>Guide for SNFolio {HELP_VERSION}</Text>
         </ScrollView>
       </View>

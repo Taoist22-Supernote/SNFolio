@@ -188,6 +188,11 @@ import { areaArchiveState, projectArchiveState } from '../domain/paraArchive';
 import { PlannedStep } from '../domain/stepPlans';
 import { StepPlanModal } from './StepPlanModal';
 import { HelpScreen } from './HelpScreen';
+import { useVersionNotes } from '../whatsNew/useVersionNotes';
+import { asyncSeenStore } from '../whatsNew/asyncSeenStore';
+import { RELEASES } from '../whatsNew/releaseNotes';
+
+const VERSION_STORE = asyncSeenStore('sn-calendar');
 import { defaultSessionMinutes, findSession, hasWorkTime, openSessions, sessionKey, suggestWorkStart, ticksLastSession, withoutSession, withSession, withSessionDone, workBlocksForDay, workOverlaps, workTimeLabel } from '../domain/workBlocks';
 import { WorkTimeModal } from './WorkTimeModal';
 
@@ -448,6 +453,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
   const [askFinishTask, setAskFinishTask] = useState<CalendarTask | null>(null);
   /** The built-in Guide (src/help/helpContent.ts), from the ⚙ menu. */
   const [showGuide, setShowGuide] = useState(false);
+  const versionNotes = useVersionNotes({ appName: 'SNFolio', releases: RELEASES, store: VERSION_STORE });
   /** The assignment being broken into steps, from its Edit Task form. */
   const [planningSteps, setPlanningSteps] = useState<(CalendarTask & { dueDate: Date }) | null>(null);
   /** Help & Setup: what a pre-0.1.24 version left queued for deletion; null until checked. */
@@ -5172,7 +5178,17 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
       </Modal>
 
       <Modal visible={showGuide} animationType="none" onRequestClose={() => setShowGuide(false)}>
-        <HelpScreen initialTopicId={null} onDone={() => setShowGuide(false)} />
+        <HelpScreen
+          initialTopicId={null}
+          onDone={() => setShowGuide(false)}
+          onOpenVersionHistory={() => versionNotes.openVersionHistory()}
+        />
+      </Modal>
+
+      {/* What's New after an update, and Version History from the Guide. Declared after
+          the Guide so it sits on top; Done in the history goes back to the Guide. */}
+      <Modal visible={!!versionNotes.element} animationType="none" onRequestClose={versionNotes.close}>
+        {versionNotes.element}
       </Modal>
 
       <Modal visible={showAppMenu} transparent animationType="fade">
