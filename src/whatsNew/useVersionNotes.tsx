@@ -2,6 +2,13 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {HelpMenuScreen, VersionHistoryScreen, WhatsNewScreen} from './VersionScreens';
 import {currentRelease, shouldShowWhatsNew, type Release} from './versionLogic';
+import {permissionDialogsIdle} from './permissionGate';
+
+/** Wait after the panel opens, so any permission request made on open has started. */
+const OPEN_SETTLE_MS = 1200;
+/** Quiet time after the last permission dialog closes before What's New appears. */
+const AFTER_PERMISSION_MS = 1000;
+const RECHECK_MS = 400;
 
 /** Where a plugin keeps the version whose What's New was last acknowledged. */
 export type SeenVersionStore = {
@@ -33,18 +40,33 @@ export function useVersionNotes({appName, releases, store, style, autoShow = tru
   const [historyBack, setHistoryBack] = useState<VersionView | null>(null);
   const [firstEver, setFirstEver] = useState(false);
   const checkedRef = useRef(false);
+  const autoShowRef = useRef(autoShow);
+  autoShowRef.current = autoShow;
 
   useEffect(() => {
     if (!autoShow || checkedRef.current) {
       return;
     }
     checkedRef.current = true;
+    // Show What's New only once the panel has settled and no permission dialog is up,
+    // so the two never land on top of each other. If the plugin goes busy meanwhile
+    // (autoShow false), keep waiting until it is free again.
+    const showWhenClear = (firstEverRead: boolean) => {
+      const attempt = () => {
+        if (autoShowRef.current && permissionDialogsIdle(AFTER_PERMISSION_MS)) {
+          setFirstEver(firstEverRead);
+          setView(current => current ?? 'whatsNew');
+        } else {
+          setTimeout(attempt, RECHECK_MS);
+        }
+      };
+      setTimeout(attempt, OPEN_SETTLE_MS);
+    };
     store
       .read()
       .then(seen => {
         if (shouldShowWhatsNew(seen, release.version)) {
-          setFirstEver(seen == null);
-          setView('whatsNew');
+          showWhenClear(seen == null);
         }
       })
       .catch(() => undefined);
