@@ -583,6 +583,10 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
             // re-read what Atoms has shared since last time.
             if (msg && msg.id === TOOLBAR_BUTTON_ID) {
               setAtomsRefresh(n => n + 1);
+              // Opening from the toolbar starts on today, whatever day was on
+              // screen when it was last closed (CT, 2026-12-05). The view
+              // (Day Planner, Weekly Review, calendar) is kept.
+              setSelectedDate(new Date());
               return;
             }
             if (!msg || msg.id !== LASSO_BUTTON_ID || msg.pressEvent !== LASSO_PRESS_EVENT) {

@@ -567,3 +567,10 @@ Diagnostic hidden before release (maintainer decision 2026-09-23): the timings t
 | WK-06 | A General or Work Project with no start date | No week line. With a start date, it gets one like a class. |
 | WK-07 | A Project whose start date is still ahead, or whose end date has passed | **📆 Starts Mon, Jan 5 · Week 1**, or **📆 Finished · N weeks**; tapping opens the settings. |
 | WK-08 | Change **Weeks run** to another weekday | The week line's dates follow the new week start. |
+
+## Opening on today — local validation
+
+| ID | Test | Expected result |
+|---|---|---|
+| OPN-01 | In the Day Planner, go to another day (e.g. Next › twice), close SNFolio, then open it again from the toolbar | It opens on today, in the Day Planner. |
+| OPN-02 | Same in Week View or Month View | It opens on today's week or month, in the same view. |
