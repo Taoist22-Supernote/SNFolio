@@ -43,7 +43,7 @@ export function WhatsNewScreen({
   onShowHistory,
 }: WhatsNewProps) {
   return (
-    <View style={[styles.root, style]}>
+    <View style={[styles.root, style ? styles.sized : null, style]}>
       <View style={styles.bar}>
         <View style={styles.barSide} />
         <Text style={styles.barTitle}>{"What's New"}</Text>
@@ -79,7 +79,7 @@ export function VersionHistoryScreen({appName, releases, onDone, style}: History
 
   if (index === null) {
     return (
-      <View style={[styles.root, style]}>
+      <View style={[styles.root, style ? styles.sized : null, style]}>
         <View style={styles.bar}>
           <View style={styles.barSide} />
           <Text style={styles.barTitle}>Version History</Text>
@@ -110,7 +110,7 @@ export function VersionHistoryScreen({appName, releases, onDone, style}: History
   const isOldest = index >= releases.length - 1;
 
   return (
-    <View style={[styles.root, style]}>
+    <View style={[styles.root, style ? styles.sized : null, style]}>
       <View style={styles.bar}>
         <Pressable onPress={() => setIndex(null)} style={styles.barSide}>
           <Text style={styles.barButtonText}>All versions</Text>
@@ -167,7 +167,7 @@ export function HelpMenuScreen({
   style,
 }: HelpMenuProps) {
   return (
-    <View style={[styles.root, style]}>
+    <View style={[styles.root, style ? styles.sized : null, style]}>
       <View style={styles.bar}>
         <View style={styles.barSide} />
         <Text style={styles.barTitle}>Help</Text>
@@ -214,6 +214,10 @@ function ReleaseView({release}: {release: Release}) {
 
 const styles = StyleSheet.create({
   root: {flex: 1, backgroundColor: '#ffffff'},
+  // A floating panel has no height of its own for flex: 1 to fill, so a screen given a
+  // size must not flex: with flex: 1 its basis is 0 and the height passed in is ignored,
+  // which collapsed the text to nothing on the device (Weather 0.2.2-beta, 2026-12-05).
+  sized: {flex: 0, flexGrow: 0, flexShrink: 0, overflow: 'hidden'},
   bar: {
     minHeight: 52,
     paddingHorizontal: 16,
