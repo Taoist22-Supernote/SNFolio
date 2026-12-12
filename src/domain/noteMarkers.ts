@@ -69,13 +69,18 @@ const GAP = 24;
 const MARGIN = 40;
 
 /**
- * Where the marker goes: to the right of the lassoed writing, level with its
- * top; below its left edge when there is no room on the right; and always on
- * the page.
+ * Where the marker goes: to the right of the lassoed writing, sitting on the
+ * same line as it; below its left edge when there is no room on the right;
+ * and always on the page.
+ *
+ * Lined up with the lasso's bottom, not its top (CT, 2026-12-12): the box
+ * reaches up past the line written on (tall letters, a loose lasso, strokes
+ * from the line above), so a top-aligned mark rode up into the line above.
+ * The bottom is where the writing sits on its ruled line.
  */
 export function markerRect(lasso: Rect, page: { width: number; height: number }): Rect {
   let left = lasso.right + GAP;
-  let top = lasso.top;
+  let top = lasso.bottom - MARKER_HEIGHT;
   if (left + MARKER_WIDTH > page.width - MARGIN) {
     left = lasso.left;
     top = lasso.bottom + GAP / 2;

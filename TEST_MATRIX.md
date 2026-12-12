@@ -579,7 +579,7 @@ Diagnostic hidden before release (maintainer decision 2026-09-23): the timings t
 
 | ID | Test | Expected result |
 |---|---|---|
-| MRK-01 | In a notebook, write "11-20-2026 Read ch 4", lasso it, Add to Calendar, save it as a task | Back in the note, **☐ due Fri 11/20** sits to the right of the writing (or under it if it is near the right edge). |
+| MRK-01 | In a notebook, write "11-20-2026 Read ch 4", lasso it, Add to Calendar, save it as a task | Back in the note, **☐ due Fri 11/20** sits to the right of the writing on the same ruled line, not up in the line above (or under it if it is near the right edge). Also try a loose lasso that reaches into the line above. |
 | MRK-02 | Same with a timed event, e.g. "11-20-2026 2:00P Study group" | The mark reads **📅 Fri 11/20 2:00 PM**. |
 | MRK-03 | Open SNFolio from that same note and tick the task | Close SNFolio: the mark reads **☑ due Fri 11/20**. Untick it: **☐** again. |
 | MRK-04 | Open a different note, open SNFolio there and tick the task | Open the first note: the mark reads **☑**. |

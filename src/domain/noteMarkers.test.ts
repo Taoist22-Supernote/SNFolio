@@ -32,8 +32,10 @@ describe('what a marker says', () => {
 describe('where a marker goes', () => {
   const page = { width: 1404, height: 1872 };
 
-  test('to the right of the writing, level with its top', () => {
-    expect(markerRect({ left: 100, top: 300, right: 600, bottom: 360 }, page)).toMatchObject({ left: 624, top: 300 });
+  test('to the right of the writing, on the same line: its bottom level with the writing\'s', () => {
+    expect(markerRect({ left: 100, top: 300, right: 600, bottom: 360 }, page)).toMatchObject({ left: 624, bottom: 360 });
+    // A loose lasso reaching up into the line above does not lift the mark.
+    expect(markerRect({ left: 100, top: 180, right: 600, bottom: 360 }, page)).toMatchObject({ bottom: 360 });
   });
 
   test('below it when there is no room on the right', () => {
