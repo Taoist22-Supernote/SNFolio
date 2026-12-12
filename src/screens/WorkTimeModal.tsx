@@ -24,6 +24,12 @@ interface WorkTimeModalProps {
    * the day's events.
    */
   suggestedStart: Date;
+  /**
+   * True when suggestedStart is a time the user gave, e.g. written in the
+   * lassoed task (CT, 2026-12-12): it is kept when the day or length changes
+   * instead of following the first free slot.
+   */
+  startChosen?: boolean;
   /** Recomputes the suggestion when the day or length changes. */
   suggestFor?: (day: Date, minutes: number) => Date;
   /**
@@ -49,6 +55,7 @@ export function WorkTimeModal({
   task,
   session,
   suggestedStart,
+  startChosen,
   suggestFor,
   overlapsFor,
   weekStartsOn,
@@ -65,7 +72,7 @@ export function WorkTimeModal({
   const [picking, setPicking] = React.useState<'date' | 'time' | null>(null);
   // Once the time is chosen by hand, changing the day or length must not
   // move it; until then it follows the first free slot.
-  const [timeChosen, setTimeChosen] = React.useState(planned);
+  const [timeChosen, setTimeChosen] = React.useState(planned || !!startChosen);
 
   const chooseDay = (day: Date) => {
     setStart(timeChosen || !suggestFor

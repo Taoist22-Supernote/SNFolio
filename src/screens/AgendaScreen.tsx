@@ -2882,7 +2882,8 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
   // Tasks planned for the selected day, drawn on the schedule as blocks.
   const dayWorkBlocks = useMemo(() => workBlocksForDay(tasks, selectedDate), [tasks, selectedDate]);
   /** The task being planned, and the session being moved (none when adding one). */
-  const [planning, setPlanning] = useState<{ task: CalendarTask; sessionId?: string } | null>(null);
+  /** `start`: a time the user already gave (written in the lassoed task), used instead of the first free slot. */
+  const [planning, setPlanning] = useState<{ task: CalendarTask; sessionId?: string; start?: Date } | null>(null);
   // The Now and Missed cues need a clock. A quarter-hour tick, since blocks
   // start on 15-minute steps, and only while today has blocks to judge: each
   // grid redraw costs a visible refresh on e-ink.
@@ -5030,7 +5031,10 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     // Plan its time, then start its own note, as ticked in the form.
     if (!existing && input.planAfter) {
       afterPlanning.current = { note: input.noteAfter ? withState : undefined, toNote: fromLasso };
-      setPlanning({ task: withState });
+      // A time written with the task is where the session starts; with no
+      // time, the planner offers the first free slot as before.
+      const writtenTime = withState.dueDate && withState.allDay === false ? withState.dueDate : undefined;
+      setPlanning({ task: withState, start: writtenTime });
     } else if (!existing && input.noteAfter) {
       noteSheetReturnsToNote.current = fromLasso;
       setTaskNoteCreationTarget(withState);
@@ -7551,12 +7555,13 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                 task={planning.task}
                 session={session}
                 // On the day being viewed, unless that day is already over.
-                suggestedStart={suggestWorkSlot(
+                suggestedStart={planning.start ?? suggestWorkSlot(
                   selectedDate.getTime() < new Date(new Date().setHours(0, 0, 0, 0)).getTime()
                     ? new Date() : selectedDate,
                   defaultSessionMinutes(planning.task, session),
                   ignore,
                 )}
+                startChosen={!!planning.start}
                 suggestFor={(day, minutes) => suggestWorkSlot(day, minutes, ignore)}
                 overlapsFor={(start, minutes) => workSlotOverlaps(start, minutes, ignore)}
                 weekStartsOn={weekStartsOn}

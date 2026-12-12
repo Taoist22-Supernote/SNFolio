@@ -116,3 +116,14 @@ describe('overlap warning', () => {
     expect(overlapMessage([meeting], '24h')).toBe('Overlaps Team meeting (10:00–11:00). You can still save.');
   });
 });
+
+test('a time written with the task is kept as the start, whatever the length (2026-12-12)', () => {
+  const onSave = jest.fn();
+  const suggestFor = jest.fn(() => at(8));
+  const tree = render(essay, { onSave, suggestFor, suggestedStart: at(14), startChosen: true });
+  expect(textOf(tree)).toContain('2:00 PM');
+  expect(textOf(tree)).not.toContain('first free slot');
+  press(tree, '2h');
+  press(tree, 'Put on schedule');
+  expect(onSave).toHaveBeenCalledWith(essay, at(14), 120, undefined);
+});
