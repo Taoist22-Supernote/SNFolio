@@ -160,6 +160,7 @@ export const HELP_TOPICS: HelpTopic[] = [
               'A task — + Add Task in the Day Planner or a Project. Give it a due date, priority, and its Project or Area.',
               'An event — + Event on the schedule, or tap a day in the calendar.',
               'Subtasks — edit a task and use Add a subtask under Subtasks. Each step can have its own due date. Ticking the task ticks its subtasks.',
+              'Plan it and give it a note — a new task’s form has ⏱ Plan time after saving and 📝 Create a note after saving.',
               'From handwriting — write the date, time and title on one line in any note, such as 11-20-2026 10:00A Lab review, lasso it, and tap Add to Calendar. Check what was read before saving.',
             ],
           },
@@ -205,7 +206,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           },
           {
             kind: 'para',
-            text: 'Where written (📍) on the item’s block, form or details opens the notebook at that page. When you open SNFolio from that notebook, 📝 From this note in the Day Planner lists what came from it.',
+            text: '📍 on the item’s block, form or details opens the notebook at that page; its own note is still there to create or link. Opened from that notebook, 📝 From this note in the Day Planner lists what came from it.',
           },
           {
             kind: 'note',

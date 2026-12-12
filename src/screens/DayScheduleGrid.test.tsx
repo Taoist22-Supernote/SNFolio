@@ -151,15 +151,19 @@ describe('work blocks on the schedule', () => {
     expect(textOf(withPdf)).toContain('📄 Open PDF');
   });
 
-  test('a block added from handwriting with no note goes back to where it was written', () => {
+  test('a block added from handwriting keeps its own note button and gets a 📍', () => {
     const onTaskNoteAction = jest.fn();
-    const tree = render(at(9), { onTaskNoteAction, events: [], writtenIn: uid => uid === 'essay' });
-    expect(textOf(tree)).toContain('📍 Where written');
-    pressLabel(tree, '📍 Where written');
+    const onWhereWritten = jest.fn();
+    const tree = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIn: uid => uid === 'essay' });
+    expect(textOf(tree)).toContain('📝 Create Note');
+    const where = tree.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Where Draft essay was written');
+    act(() => where[0].props.onPress());
+    expect(onWhereWritten).toHaveBeenCalledWith('essay');
+    pressLabel(tree, '📝 Create Note');
     expect(onTaskNoteAction).toHaveBeenCalledWith(essay);
-    // A linked note still wins.
-    const linked = render(at(9), { onTaskNoteAction, events: [], writtenIn: () => true }, { essay: '/x/Essay.note' });
-    expect(textOf(linked)).toContain('📂 Open Note');
+    // Not written by hand: no 📍.
+    const plain = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIn: () => false });
+    expect(plain.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Where Draft essay was written')).toHaveLength(0);
   });
 
   test('an event\'s note does not label a task block', () => {

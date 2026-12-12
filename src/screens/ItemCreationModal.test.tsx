@@ -479,3 +479,53 @@ describe('the form says which thing it is editing', () => {
     expect(textOf(render1({}))).toContain('New Task');
   });
 });
+
+describe('after saving a new task (2026-12-12)', () => {
+  const renderNew = (createTask: jest.Mock, extra: Record<string, unknown> = {}) => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <ItemCreationModal visible type="task" targetDate={new Date(2026, 10, 20)} initialTitle="Read ch 4"
+          availableFeeds={[]} onClose={jest.fn()} onCreateEvent={jest.fn()} onCreateTask={createTask} {...extra} />,
+      );
+    });
+    return tree;
+  };
+  const press = (tree: TestRenderer.ReactTestRenderer, label: string) => {
+    const target = tree.root.findAllByType(TouchableOpacity).find(n => n.props.accessibilityLabel === label);
+    act(() => target!.props.onPress());
+  };
+  const save = (tree: TestRenderer.ReactTestRenderer) => {
+    const btn = tree.root.findAllByType(TouchableOpacity).reverse()
+      .find(n => n.findAllByType(Text).some(t => [t.props.children].flat().join('').includes('💾 Save')));
+    act(() => btn!.props.onPress());
+  };
+
+  test('plan time and start a note are offered, and passed on when ticked', () => {
+    const createTask = jest.fn();
+    const tree = renderNew(createTask);
+    press(tree, 'Plan time on the schedule after saving');
+    press(tree, 'Create a note for it after saving');
+    save(tree);
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Read ch 4', planAfter: true, noteAfter: true }));
+    act(() => tree.unmount());
+  });
+
+  test('left unticked, neither happens', () => {
+    const createTask = jest.fn();
+    const tree = renderNew(createTask);
+    save(tree);
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ planAfter: false, noteAfter: false }));
+    act(() => tree.unmount());
+  });
+
+  test('editing a task offers neither', () => {
+    const tree = renderNew(jest.fn(), {
+      editingTask: { uid: 't', title: 'x', completed: false, createdAt: new Date(2026, 10, 1) },
+    });
+    const labels = tree.root.findAllByType(TouchableOpacity).map(n => n.props.accessibilityLabel);
+    expect(labels).not.toContain('Plan time on the schedule after saving');
+    expect(labels).not.toContain('Create a note for it after saving');
+    act(() => tree.unmount());
+  });
+});

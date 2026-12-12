@@ -104,6 +104,10 @@ interface ItemCreationModalProps {
     priority?: TaskPriority;
     areaId?: string;
     projectId?: string;
+    /** New tasks only: open the planner on it once saved (CT, 2026-12-12). */
+    planAfter?: boolean;
+    /** New tasks only: open Create Task Note on it once saved. */
+    noteAfter?: boolean;
   }) => void;
   /**
    * The task being edited, when one is. Passed whole rather than as separate
@@ -242,6 +246,10 @@ export function ItemCreationModal({
   const [itemDate, setItemDate] = useState<Date>(targetDate);
   // Tasks may have no date at all; events always have one.
   const [noDueDate, setNoDueDate] = useState<boolean>(false);
+  /** New task: plan a session, and start its own note, once it is saved (CT, 2026-12-12). */
+  const [planAfter, setPlanAfter] = useState(false);
+  const [noteAfter, setNoteAfter] = useState(false);
+  useEffect(() => { if (visible) { setPlanAfter(false); setNoteAfter(false); } }, [visible]);
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   /**
    * Whether this form is editing or creating a task. Derived from the task
@@ -451,6 +459,8 @@ export function ItemCreationModal({
         dueDate: noDueDate ? undefined : start,
         allDay: isAllDay,
         notes: currentDescription.trim() || undefined,
+        planAfter: !editingTask && planAfter,
+        noteAfter: !editingTask && noteAfter && !draftNote,
       });
     }
 
@@ -604,6 +614,20 @@ export function ItemCreationModal({
               {/* Compact checkbox toggles. A full-width Switch row read as an
                 unrelated setting rather than an on/off for this item. */}
               <View style={styles.checkRow}>
+              {itemKind === 'task' && !editingTask && (
+                <TouchableOpacity style={styles.checkToggle} onPress={() => setPlanAfter(!planAfter)}
+                  accessibilityLabel="Plan time on the schedule after saving">
+                  <Text allowFontScaling={false} style={styles.checkToggleBox}>{planAfter ? '☑' : '☐'}</Text>
+                  <Text allowFontScaling={false} style={styles.checkToggleLabel}>⏱ Plan time after saving</Text>
+                </TouchableOpacity>
+              )}
+              {itemKind === 'task' && !editingTask && !draftNote && (
+                <TouchableOpacity style={styles.checkToggle} onPress={() => setNoteAfter(!noteAfter)}
+                  accessibilityLabel="Create a note for it after saving">
+                  <Text allowFontScaling={false} style={styles.checkToggleBox}>{noteAfter ? '☑' : '☐'}</Text>
+                  <Text allowFontScaling={false} style={styles.checkToggleLabel}>📝 Create a note after saving</Text>
+                </TouchableOpacity>
+              )}
               {itemKind === 'task' && (
                 <TouchableOpacity style={styles.checkToggle} onPress={() => setNoDueDate(!noDueDate)}>
                   <Text allowFontScaling={false} style={styles.checkToggleBox}>{noDueDate ? '☑' : '☐'}</Text>

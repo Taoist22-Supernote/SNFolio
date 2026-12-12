@@ -51,10 +51,11 @@ interface DayScheduleGridProps {
   taskMeta?: (task: CalendarTask) => string;
   /**
    * True for an item added from handwriting that has a mark in a note
-   * (2026-12-12): with no note linked, its note button goes back to where it
-   * was written instead of offering to create one.
+   * (2026-12-12): its block gets a 📍 beside its own note button, going back
+   * to where it was written.
    */
   writtenIn?: (uid: string) => boolean;
+  onWhereWritten?: (uid: string) => void;
 }
 
 const STATE_LABEL: Record<WorkBlockState, string> = {
@@ -94,6 +95,7 @@ function DayScheduleGridInner({
   onTaskNoteAction,
   taskMeta,
   writtenIn,
+  onWhereWritten,
 }: DayScheduleGridProps): React.JSX.Element {
   const timeFormat = useTimeFormat();
   // The same record the [N]/[PDF] marker reads, so the button and the marker
@@ -217,11 +219,17 @@ function DayScheduleGridInner({
                       style={styles.workIconBtn}
                       hitSlop={ICON_HIT_SLOP}
                       onPress={() => onTaskNoteAction(task)}
-                      accessibilityLabel={`${noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid)).replace(/^\S+ /, '')} for ${task.title}`}
+                      accessibilityLabel={`${noteActionLabel(linkedPaths[task.uid]).replace(/^\S+ /, '')} for ${task.title}`}
                     >
                       <Text allowFontScaling={false} style={[styles.workIcon, inverted && styles.workTextNow]}>
-                        {noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid)).split(' ')[0]}
+                        {noteActionLabel(linkedPaths[task.uid]).split(' ')[0]}
                       </Text>
+                    </TouchableOpacity>
+                  )}
+                  {blockHeight < ACTIONS_MIN_HEIGHT && writtenIn?.(task.uid) && onWhereWritten && (
+                    <TouchableOpacity style={styles.workIconBtn} hitSlop={ICON_HIT_SLOP}
+                      onPress={() => onWhereWritten(task.uid)} accessibilityLabel={`Where ${task.title} was written`}>
+                      <Text allowFontScaling={false} style={[styles.workIcon, inverted && styles.workTextNow]}>📍</Text>
                     </TouchableOpacity>
                   )}
                   {blockHeight < ACTIONS_MIN_HEIGHT && state !== 'done' && (
@@ -248,8 +256,14 @@ function DayScheduleGridInner({
                     {onTaskNoteAction && (
                       <TouchableOpacity style={styles.blockActionBtn} onPress={() => onTaskNoteAction(task)}>
                         <Text allowFontScaling={false} style={[styles.blockAction, inverted && styles.workTextNow]} numberOfLines={1}>
-                          {noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid))}
+                          {noteActionLabel(linkedPaths[task.uid])}
                         </Text>
+                      </TouchableOpacity>
+                    )}
+                    {writtenIn?.(task.uid) && onWhereWritten && (
+                      <TouchableOpacity style={styles.whereBtn} onPress={() => onWhereWritten(task.uid)}
+                        accessibilityLabel={`Where ${task.title} was written`}>
+                        <Text allowFontScaling={false} style={[styles.blockAction, inverted && styles.workTextNow]}>📍</Text>
                       </TouchableOpacity>
                     )}
                     {state !== 'done' && (<>
@@ -303,9 +317,15 @@ function DayScheduleGridInner({
                   onPress={() => onNoteAction(event, existingPath)}
                 >
                   <Text allowFontScaling={false} style={styles.blockAction} numberOfLines={1}>
-                    {noteActionLabel(existingPath, !!writtenIn?.(event.uid))}
+                    {noteActionLabel(existingPath)}
                   </Text>
                 </TouchableOpacity>
+                {writtenIn?.(event.uid) && onWhereWritten && (
+                  <TouchableOpacity style={styles.whereBtn} onPress={() => onWhereWritten(event.uid)}
+                    accessibilityLabel={`Where ${event.summary} was written`}>
+                    <Text allowFontScaling={false} style={styles.blockAction}>📍</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity style={styles.blockDeleteBtn} onPress={() => onDeleteEvent(event)}>
                   <Text allowFontScaling={false} style={styles.blockDelete}>
                     ✕
@@ -332,9 +352,9 @@ const GUTTER = 62;
  * collided.
  */
 /** One wording for events and work blocks, so one habit works on both. */
-function noteActionLabel(path?: string, written = false): string {
+function noteActionLabel(path?: string): string {
   if (!path) {
-    return written ? '📍 Where written' : '📝 Create Note';
+    return '📝 Create Note';
   }
   return isPdfPath(path) ? '📄 Open PDF' : '📂 Open Note';
 }
@@ -411,6 +431,7 @@ const styles = StyleSheet.create({
   blockActionBtn: { flex: 1 },
   blockAction: { fontSize: 11, fontWeight: 'bold', color: '#000000' },
   blockDeleteBtn: { paddingLeft: 8 },
+  whereBtn: { paddingHorizontal: 8 },
   blockDelete: { fontSize: 12, color: '#606060' },
   // Dashed, so a planned task reads as yours to do rather than somewhere to
   // be, while still taking up the hour the way an event does.

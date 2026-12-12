@@ -425,6 +425,13 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
   /** The notebook SNFolio was opened over, for "From this note" (CT, 2026-12-12). */
   const [openedFromPath, setOpenedFromPath] = useState<string | null>(null);
   const [showFromNote, setShowFromNote] = useState(false);
+  /**
+   * What follows saving a new task (CT, 2026-12-12): the planner, then its own
+   * note; and, for an item added from handwriting, back to the note at the
+   * end rather than staying in SNFolio.
+   */
+  const afterPlanning = useRef<{ note?: CalendarTask; toNote: boolean } | null>(null);
+  const noteSheetReturnsToNote = useRef(false);
   /** A lasso of several lines, waiting in the list review (CT, 2026-12-12). */
   const [lassoList, setLassoList] = useState<{ lines: ListLine[]; addAsOne: () => void } | null>(null);
   const lassoOrigin = useRef<{ path: string; page: number; rect: MarkerRect } | null>(null);
@@ -800,11 +807,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     onEditEvent: (event: CalendarEvent) => dayGridLatest.current.openEvent(event),
     onNoteAction: (event: CalendarEvent, existingPath?: string) => {
       if (existingPath) dayGridLatest.current.openNote(existingPath);
-      else if (dayGridLatest.current.writtenIn(event.uid)) {
-        dayGridLatest.current.openWritten(event.uid);
-      } else {
-        dayGridLatest.current.requestNote(event);
-      }
+      else dayGridLatest.current.requestNote(event);
     },
     onDeleteEvent: (event: CalendarEvent) => dayGridLatest.current.deleteItem(event),
     typeLabel: (event: CalendarEvent) => dayGridLatest.current.typeLabel(event),
@@ -816,6 +819,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     onTaskNoteAction: (task: CalendarTask) => dayGridLatest.current.taskNote(task),
     taskMeta: (task: CalendarTask) => dayGridLatest.current.taskMeta(task),
     writtenIn: (uid: string) => dayGridLatest.current.writtenIn(uid),
+    onWhereWritten: (uid: string) => dayGridLatest.current.openWritten(uid),
   }), []);
 
   const visibleEvents = useMemo(() => {
@@ -3572,7 +3576,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
    * hand the user back to their note. A marker that can't be placed never
    * stops the item being saved.
    */
-  const finishFromLasso = async (identity: string, state: Extract<MarkerState, { kind: 'task' | 'event' }>) => {
+  const finishFromLasso = async (identity: string, state: Extract<MarkerState, { kind: 'task' | 'event' }>, keepOpen = false) => {
     const origin = lassoOrigin.current;
     lassoOrigin.current = null;
     const settings = calendarStorage.getSettings();
@@ -3592,9 +3596,27 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
         setStatusMsg(`Saved, but the note could not be marked: ${error?.message || 'unknown error'}`);
       }
     }
+    if (keepOpen) {
+      return;
+    }
     try {
       PluginManager.closePluginView();
     } catch (e) {}
+  };
+
+  /** After the planner closes (saved or not): the note sheet if asked for, else back to the note. */
+  const runAfterPlanning = () => {
+    const next = afterPlanning.current;
+    afterPlanning.current = null;
+    if (!next) {
+      return;
+    }
+    if (next.note) {
+      noteSheetReturnsToNote.current = next.toNote;
+      setTaskNoteCreationTarget(next.note);
+    } else if (next.toNote) {
+      closePanel();
+    }
   };
 
   /**
@@ -4945,6 +4967,8 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     priority?: TaskPriority;
     areaId?: string;
     projectId?: string;
+    planAfter?: boolean;
+    noteAfter?: boolean;
   }) => {
     const existing = input.uid ? calendarStorage.getTasks().find(t => t.uid === input.uid) : undefined;
 
@@ -4993,13 +5017,23 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     });
     void pushTaskAsEvent(withState);
 
-    if (lassoDraftParsed !== null) {
+    const fromLasso = lassoDraftParsed !== null;
+    const followUp = !existing && (input.planAfter || input.noteAfter);
+    if (fromLasso) {
       setLassoDraftParsed(null);
       setLassoDraftTitle('');
       setLassoDraftDate(null);
       finishFromLasso(withState.uid, {
         kind: 'task', done: isDone(withState), due: withState.dueDate, allDay: withState.allDay,
-      }).catch(() => undefined);
+      }, Boolean(followUp)).catch(() => undefined);
+    }
+    // Plan its time, then start its own note, as ticked in the form.
+    if (!existing && input.planAfter) {
+      afterPlanning.current = { note: input.noteAfter ? withState : undefined, toNote: fromLasso };
+      setPlanning({ task: withState });
+    } else if (!existing && input.noteAfter) {
+      noteSheetReturnsToNote.current = fromLasso;
+      setTaskNoteCreationTarget(withState);
     }
   };
 
@@ -5263,15 +5297,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     unplanTask: handleUnplanTask,
     // Opens the linked note or PDF, or offers to create one: the same path
     // as the Tasks view's note button.
-    // On a block, an item added from handwriting with no note of its own
-    // goes back to where it was written; Create Note stays in its form.
-    taskNote: task => {
-      if (!calendarStorage.getMapping(task.uid)?.notePath && whereWritten(task.uid)) {
-        openWhereWritten(task.uid).catch(() => undefined);
-      } else {
-        handleRequestTaskNote(task);
-      }
-    },
+    taskNote: handleRequestTaskNote,
     taskMeta: task => task.dueDate
       ? `due ${isSameCalendarDay(task.dueDate, selectedDate) ? 'today' : task.dueDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
       : '',
@@ -5864,9 +5890,24 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
           initialName={taskNoteCreationTarget.title}
           preferContext
           taskNote={taskNoteChoiceFor(taskNoteCreationTarget)}
-          onCancel={() => setTaskNoteCreationTarget(null)}
-          onCreate={handleConfirmTaskNote}
-          onLinkExisting={handleLinkExistingTaskNote}
+          onCancel={() => {
+            setTaskNoteCreationTarget(null);
+            if (noteSheetReturnsToNote.current) {
+              noteSheetReturnsToNote.current = false;
+              closePanel();
+            }
+          }}
+          onCreate={(kind, folder, name) => {
+            noteSheetReturnsToNote.current = false;
+            return handleConfirmTaskNote(kind, folder, name);
+          }}
+          onLinkExisting={async () => {
+            await handleLinkExistingTaskNote();
+            if (noteSheetReturnsToNote.current) {
+              noteSheetReturnsToNote.current = false;
+              closePanel();
+            }
+          }}
         />
       )}
 
@@ -7508,9 +7549,15 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                 suggestFor={(day, minutes) => suggestWorkSlot(day, minutes, ignore)}
                 overlapsFor={(start, minutes) => workSlotOverlaps(start, minutes, ignore)}
                 weekStartsOn={weekStartsOn}
-                onSave={handleSaveWorkTime}
+                onSave={(task, start, minutes, sessionId) => {
+                  handleSaveWorkTime(task, start, minutes, sessionId);
+                  runAfterPlanning();
+                }}
                 onClear={handleUnplanTask}
-                onClose={() => setPlanning(null)}
+                onClose={() => {
+                  setPlanning(null);
+                  runAfterPlanning();
+                }}
               />
             );
           })()}
@@ -8078,6 +8125,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                     onTaskNoteAction={dayGridHandlers.onTaskNoteAction}
                     taskMeta={dayGridHandlers.taskMeta}
                     writtenIn={dayGridHandlers.writtenIn}
+                    onWhereWritten={dayGridHandlers.onWhereWritten}
                     hourHeight={fitScheduleToScreen && scheduleSpace ? fitHourHeight(
                       scheduleSpace - events.filter(e => e.allDay).length * ALL_DAY_ROW_HEIGHT,
                       scheduleStartHour,

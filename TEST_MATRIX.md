@@ -588,9 +588,11 @@ Diagnostic hidden before release (maintainer decision 2026-09-23): the timings t
 | MRK-07 | Move a mark with the lasso, then tick its task | The moved mark changes to ☑. |
 | MRK-08 | Turn off **Mark the note when adding from handwriting** in Notes & Storage, add another item from handwriting | No mark is placed; existing marks still update. |
 | MRK-09 | Back up, restore | Marks still update after the restore. |
-| MRK-10 | Add a task from handwriting with no note linked; in the Day Planner tap its block's **📍 Where written** | The notebook opens at the page with the writing. The task's edit form and an event's details also have **📍 Where written**. |
+| MRK-10 | Add a task from handwriting; in the Day Planner look at its block | It has its own **📝 Create Note** (or Open Note) and a small **📍**; 📍 opens the notebook at the page with the writing. The task's edit form and an event's details also have **📍 Where written**. |
 | MRK-11 | Lasso three lines: "Read ch 4", "11-20 Lab report", "11-20 2:00P Study group"; tap Add to Calendar | A list shows 3 lines: two tasks and one event (2:00 PM), all ticked, with what was read under each. |
 | MRK-12 | Untick one, switch one to Event, write over a title, choose a Project, tap Add | Only the ticked lines are added, as chosen, in the Project; each gets its own mark beside its own line. |
 | MRK-13 | Same lasso, tap **Add as one item** | The usual creation form opens with all the text, as before. |
 | MRK-14 | Lasso one line written with a tall capital or a long tail (g, y) | It is treated as one line: the normal form opens, not the list. |
 | MRK-15 | Open SNFolio from a notebook with items added from it | The Day Planner shows **📝 From this note: N · D done**. Tap it: tick a task there (its mark in the note becomes ☑), open one, tap 📍. A notebook with none shows no line. |
+| MRK-16 | Lasso a line, Add to Calendar as a **Task**, tick **⏱ Plan time after saving** and **📝 Create a note after saving**, save | The planner opens on it; put it on the schedule; then Create Task Note opens; create it (the new note opens) or Cancel (back in your original note). The task has its block, its note and its 📍. |
+| MRK-17 | Same with only **⏱ Plan time after saving** | After the planner, you are back in your note. |

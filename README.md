@@ -97,9 +97,15 @@ plugins cannot react to taps in a note, so ticking it by hand there does not tic
 move the mark with the lasso and it is still found. Turn it off under **⚙ → Connections & Settings
 → Notes & Storage → Mark the note when adding from handwriting**.
 
-**Back to where you wrote it.** An item added from handwriting that has no note of its own shows
-**📍 Where written** on its Day Planner block, in its edit form and in an event's details: it
-opens the notebook at the page you wrote it on.
+**Back to where you wrote it.** An item added from handwriting shows **📍** on its Day Planner
+block, beside its own note button, and **📍 Where written** in its edit form and in an event's
+details: it opens the notebook at the page you wrote it on. The item can still have its own note
+too: **Create Note** and **Link Note / PDF…** work as for any task.
+
+**Plan it and give it a note as you add it.** A new task's form has two boxes: **⏱ Plan time after
+saving** opens the planner on it once saved (first free slot, length, overlap warning), and **📝 Create
+a note after saving** then opens Create Task Note (or Link Existing). From handwriting, you are back
+in your note when they are done.
 
 **Several lines at once.** Lasso a short list, one item per line, and SNFolio reads each line on
 its own and shows them in a list first: the title it read (write over it to correct it), the date
