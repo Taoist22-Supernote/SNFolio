@@ -228,7 +228,7 @@ function DayScheduleGridInner({
                     </TouchableOpacity>
                   )}
                   {blockHeight < ACTIONS_MIN_HEIGHT && writtenIds?.[task.uid] && onWhereWritten && (
-                    <TouchableOpacity style={styles.workIconBtn} hitSlop={ICON_HIT_SLOP}
+                    <TouchableOpacity style={[styles.workIconBtn, styles.workIconWhere]} hitSlop={WHERE_HIT_SLOP}
                       onPress={() => onWhereWritten(task.uid)} accessibilityLabel={`Where ${task.title} was written`}>
                       <Text allowFontScaling={false} style={[styles.workIcon, inverted && styles.workTextNow]}>📍</Text>
                     </TouchableOpacity>
@@ -363,6 +363,8 @@ function noteActionLabel(path?: string): string {
 const ACTIONS_MIN_HEIGHT = 46;
 const META_MIN_HEIGHT = 66;
 const ICON_HIT_SLOP = { top: 10, bottom: 10, left: 6, right: 6 };
+/** No reach to the right of the 📍: that side is the ⏱ Move icon. */
+const WHERE_HIT_SLOP = { top: 10, bottom: 10, left: 6, right: 0 };
 
 /**
  * Changing day re-rendered this five or six times — the day's events, the note
@@ -432,7 +434,9 @@ const styles = StyleSheet.create({
   blockActionBtn: { flex: 1 },
   blockAction: { fontSize: 11, fontWeight: 'bold', color: '#000000' },
   blockDeleteBtn: { paddingLeft: 8 },
-  whereBtn: { paddingHorizontal: 8 },
+  // A clear gap after the 📍 so a tap meant for it can't land on Move or the
+  // next button (CT, 2026-12-12).
+  whereBtn: { minWidth: 40, alignItems: 'center', marginLeft: 2, marginRight: 28 },
   blockDelete: { fontSize: 12, color: '#606060' },
   // Dashed, so a planned task reads as yours to do rather than somewhere to
   // be, while still taking up the hour the way an event does.
@@ -444,6 +448,7 @@ const styles = StyleSheet.create({
   workTitleRow: { flexDirection: 'row', alignItems: 'flex-start' },
   workCheck: { fontSize: 14, color: '#000000', marginRight: 5 },
   workIconBtn: { paddingHorizontal: 6 },
+  workIconWhere: { marginRight: 18 },
   workIcon: { fontSize: 14, color: '#000000' },
   workTextNow: { color: '#ffffff' },
   workState: { fontWeight: 'bold' },
