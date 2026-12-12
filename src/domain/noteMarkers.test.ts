@@ -1,4 +1,4 @@
-import { markerId, markerRect, markerText, storedMarker } from './noteMarkers';
+import { fromNoteLabel, itemsFromNote, markerId, markerRect, markerText, storedMarker } from './noteMarkers';
 
 const fri = new Date(2026, 10, 20); // Fri 20 Nov 2026
 const at2pm = new Date(2026, 10, 20, 14);
@@ -58,5 +58,32 @@ describe('the stored marker', () => {
   test('none without a path or a valid page', () => {
     expect(storedMarker({})).toBeUndefined();
     expect(storedMarker({ noteMarkerPath: '/Note/a.note', noteMarkerPage: 'x' })).toBeUndefined();
+  });
+});
+
+describe('items from this note', () => {
+  const task = (uid: string, over: Record<string, unknown> = {}) =>
+    ({ uid, title: uid, completed: false, status: 'todo', createdAt: fri, ...over } as any);
+  const event = (uid: string) => ({ uid, summary: uid, start: at2pm, end: at2pm, allDay: false, attendees: [] } as any);
+  const mark = (path: string, page: string, kind: string) => ({ noteMarkerPath: path, noteMarkerPage: page, noteMarkerKind: kind, noteMarkerText: '☐' });
+  const memberships = {
+    a: mark('/storage/emulated/0/Note/Lecture.note', '3', 'task'),
+    b: mark('/sdcard/Note/Lecture.note', '1', 'task'),
+    e: mark('/storage/emulated/0/Note/Lecture.note', '2', 'event'),
+    gone: mark('/storage/emulated/0/Note/Lecture.note', '0', 'task'),
+    other: mark('/storage/emulated/0/Note/Other.note', '0', 'task'),
+    plain: { projectId: 'p' },
+  };
+
+  test('the items marked in that notebook, by page, deleted ones left out', () => {
+    const items = itemsFromNote('/storage/emulated/0/Note/Lecture.note', memberships,
+      [task('a', { completed: true, status: 'done' }), task('b'), task('other')], [event('e')]);
+    expect(items.map(i => [i.identity, i.page])).toEqual([['b', 1], ['e', 2], ['a', 3]]);
+    expect(fromNoteLabel(items)).toBe('📝 From this note: 3 · 1 done');
+  });
+
+  test('nothing from a notebook with no marks', () => {
+    expect(itemsFromNote('/storage/emulated/0/Note/Empty.note', memberships, [task('a')], [])).toEqual([]);
+    expect(fromNoteLabel([{ kind: 'task', identity: 'x', page: 0, task: task('x') }])).toBe('📝 From this note: 1');
   });
 });

@@ -171,6 +171,24 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: 'Several lines at once',
+        blocks: [
+          {
+            kind: 'para',
+            text: 'Lasso a short list, one item per line, and tap Add to Calendar. SNFolio reads each line on its own and shows the list first.',
+          },
+          {
+            kind: 'bullets',
+            items: [
+              'Each line — the title it read (write over it to correct it), and the date and time it found.',
+              'Task or Event — a line with a time starts as an event; tap to switch.',
+              'Untick — leave a line out. Choose a Project for all of them.',
+              'Add — each line is added with its own mark. Add as one item does it the old way.',
+            ],
+          },
+        ],
+      },
+      {
         heading: 'The mark in your note',
         blocks: [
           {
@@ -184,6 +202,10 @@ export const HELP_TOPICS: HelpTopic[] = [
               'Change the date — the mark’s date changes too.',
               'Delete the item — the mark becomes ☒. Nothing is removed from your note.',
             ],
+          },
+          {
+            kind: 'para',
+            text: 'Where written (📍) on the item’s block, form or details opens the notebook at that page. When you open SNFolio from that notebook, 📝 From this note in the Day Planner lists what came from it.',
           },
           {
             kind: 'note',

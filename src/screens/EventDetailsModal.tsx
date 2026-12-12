@@ -30,6 +30,8 @@ interface EventDetailsModalProps {
   onLinkNote?: (event: CalendarEvent) => void;
   onUnlinkNote?: (event: CalendarEvent) => void;
   onNoteAction: (event: CalendarEvent, existingPath?: string) => void;
+  /** Set when the event was added from handwriting: opens the note at the page it was written on. */
+  onOpenWhereWritten?: (event: CalendarEvent) => void;
 }
 
 export function EventDetailsModal({
@@ -49,6 +51,7 @@ export function EventDetailsModal({
   onEditTask,
   notePath, onLinkNote, onUnlinkNote,
   onNoteAction,
+  onOpenWhereWritten,
 }: EventDetailsModalProps): React.JSX.Element {
   const timeFormat = useTimeFormat();
   // Picking an existing task takes over the body rather than opening a second
@@ -212,6 +215,9 @@ export function EventDetailsModal({
               {notePath ? (isPdfPath(notePath) ? '📄 Open PDF' : '📂 Open Note') : '📝 Create Note'}
             </Text>
           </TouchableOpacity>
+          {onOpenWhereWritten && <TouchableOpacity style={styles.noteAction} onPress={() => onOpenWhereWritten(event)}>
+            <Text allowFontScaling={false} style={styles.noteActionText}>📍 Where written</Text>
+          </TouchableOpacity>}
 
           {readOnly ? (
             <>

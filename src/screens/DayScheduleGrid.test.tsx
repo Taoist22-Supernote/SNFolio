@@ -151,6 +151,17 @@ describe('work blocks on the schedule', () => {
     expect(textOf(withPdf)).toContain('📄 Open PDF');
   });
 
+  test('a block added from handwriting with no note goes back to where it was written', () => {
+    const onTaskNoteAction = jest.fn();
+    const tree = render(at(9), { onTaskNoteAction, events: [], writtenIn: uid => uid === 'essay' });
+    expect(textOf(tree)).toContain('📍 Where written');
+    pressLabel(tree, '📍 Where written');
+    expect(onTaskNoteAction).toHaveBeenCalledWith(essay);
+    // A linked note still wins.
+    const linked = render(at(9), { onTaskNoteAction, events: [], writtenIn: () => true }, { essay: '/x/Essay.note' });
+    expect(textOf(linked)).toContain('📂 Open Note');
+  });
+
   test('an event\'s note does not label a task block', () => {
     const text = textOf(render(at(9), { onTaskNoteAction: jest.fn() }, { m: '/storage/emulated/0/Note/Meeting.note' }));
     expect(text).toContain('📝 Create Note');

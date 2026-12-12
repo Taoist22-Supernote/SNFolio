@@ -49,6 +49,12 @@ interface DayScheduleGridProps {
   onTaskNoteAction?: (task: CalendarTask) => void;
   /** Short context for a task block, e.g. "due Fri". */
   taskMeta?: (task: CalendarTask) => string;
+  /**
+   * True for an item added from handwriting that has a mark in a note
+   * (2026-12-12): with no note linked, its note button goes back to where it
+   * was written instead of offering to create one.
+   */
+  writtenIn?: (uid: string) => boolean;
 }
 
 const STATE_LABEL: Record<WorkBlockState, string> = {
@@ -87,6 +93,7 @@ function DayScheduleGridInner({
   onUnplanTask,
   onTaskNoteAction,
   taskMeta,
+  writtenIn,
 }: DayScheduleGridProps): React.JSX.Element {
   const timeFormat = useTimeFormat();
   // The same record the [N]/[PDF] marker reads, so the button and the marker
@@ -210,10 +217,10 @@ function DayScheduleGridInner({
                       style={styles.workIconBtn}
                       hitSlop={ICON_HIT_SLOP}
                       onPress={() => onTaskNoteAction(task)}
-                      accessibilityLabel={`${noteActionLabel(linkedPaths[task.uid]).replace(/^\S+ /, '')} for ${task.title}`}
+                      accessibilityLabel={`${noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid)).replace(/^\S+ /, '')} for ${task.title}`}
                     >
                       <Text allowFontScaling={false} style={[styles.workIcon, inverted && styles.workTextNow]}>
-                        {noteActionLabel(linkedPaths[task.uid]).split(' ')[0]}
+                        {noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid)).split(' ')[0]}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -241,7 +248,7 @@ function DayScheduleGridInner({
                     {onTaskNoteAction && (
                       <TouchableOpacity style={styles.blockActionBtn} onPress={() => onTaskNoteAction(task)}>
                         <Text allowFontScaling={false} style={[styles.blockAction, inverted && styles.workTextNow]} numberOfLines={1}>
-                          {noteActionLabel(linkedPaths[task.uid])}
+                          {noteActionLabel(linkedPaths[task.uid], !!writtenIn?.(task.uid))}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -296,7 +303,7 @@ function DayScheduleGridInner({
                   onPress={() => onNoteAction(event, existingPath)}
                 >
                   <Text allowFontScaling={false} style={styles.blockAction} numberOfLines={1}>
-                    {noteActionLabel(existingPath)}
+                    {noteActionLabel(existingPath, !!writtenIn?.(event.uid))}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.blockDeleteBtn} onPress={() => onDeleteEvent(event)}>
@@ -325,9 +332,9 @@ const GUTTER = 62;
  * collided.
  */
 /** One wording for events and work blocks, so one habit works on both. */
-function noteActionLabel(path?: string): string {
+function noteActionLabel(path?: string, written = false): string {
   if (!path) {
-    return '📝 Create Note';
+    return written ? '📍 Where written' : '📝 Create Note';
   }
   return isPdfPath(path) ? '📄 Open PDF' : '📂 Open Note';
 }

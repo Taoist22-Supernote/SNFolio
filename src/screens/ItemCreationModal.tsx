@@ -142,6 +142,8 @@ interface ItemCreationModalProps {
   onLinkEventNote?: (event: CalendarEvent) => void;
   onUnlinkNote?: () => void;
   onLinkTaskNote?: (task: CalendarTask) => void;
+  /** Set when the item was added from handwriting: opens the note at the page it was written on. */
+  onOpenWhereWritten?: () => void;
   onTaskNoteAction?: (task: CalendarTask, existingPath?: string) => void;
   /** Only offered while editing an existing item, never while creating one. */
   onDeleteTask?: (uid: string) => void;
@@ -186,6 +188,7 @@ export function ItemCreationModal({
   taskNotePath, eventNotePath, onEventNoteAction, onLinkEventNote, onUnlinkNote,
   onTaskNoteAction,
   onLinkTaskNote,
+  onOpenWhereWritten,
   areas = [],
   taskAreaId,
   onCreateArea,
@@ -1323,6 +1326,10 @@ export function ItemCreationModal({
               if (editingTask) onTaskNoteAction?.(editingTask, taskNotePath);
               else if (editingEvent) onEventNoteAction?.(editingEvent, eventNotePath);
             }}><Text allowFontScaling={false} style={styles.taskNoteBtnText}>{(taskNotePath || eventNotePath) ? openLinkedFileLabel(taskNotePath || eventNotePath) : 'Create Note'}</Text></TouchableOpacity>}
+            {onOpenWhereWritten && <TouchableOpacity style={styles.taskNoteBtn} onPress={onOpenWhereWritten}
+              accessibilityLabel="Open the note where this was written">
+              <Text allowFontScaling={false} style={styles.taskNoteBtnText}>📍 Where written</Text>
+            </TouchableOpacity>}
             {/* One row for every action that leaves this form: linking, saving
                 and deleting were two rows that each used a third of the width
                 they had. It wraps rather than squashing when a converted task

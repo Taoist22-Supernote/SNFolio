@@ -188,7 +188,9 @@ import { areaArchiveState, projectArchiveState } from '../domain/paraArchive';
 import { PlannedStep } from '../domain/stepPlans';
 import { StepPlanModal } from './StepPlanModal';
 import { HelpScreen } from './HelpScreen';
-import { markerText, MarkerState, Rect as MarkerRect, storedMarker } from '../domain/noteMarkers';
+import { fromNoteLabel, itemsFromNote, markerText, MarkerState, Rect as MarkerRect, storedMarker } from '../domain/noteMarkers';
+import { FromNoteModal } from './FromNoteModal';
+import { LassoListModal, ListChoice, ListLine } from './LassoListModal';
 import { placeNoteMarker, readLassoRect, updateNoteMarker } from '../supernote/noteMarkerService';
 import { useVersionNotes } from '../whatsNew/useVersionNotes';
 import { asyncSeenStore } from '../whatsNew/asyncSeenStore';
@@ -420,6 +422,11 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
    * item can leave a marker beside it (CT, 2026-12-12).
    */
   const [markNoteFromHandwriting, setMarkNoteFromHandwriting] = useState(true);
+  /** The notebook SNFolio was opened over, for "From this note" (CT, 2026-12-12). */
+  const [openedFromPath, setOpenedFromPath] = useState<string | null>(null);
+  const [showFromNote, setShowFromNote] = useState(false);
+  /** A lasso of several lines, waiting in the list review (CT, 2026-12-12). */
+  const [lassoList, setLassoList] = useState<{ lines: ListLine[]; addAsOne: () => void } | null>(null);
   const lassoOrigin = useRef<{ path: string; page: number; rect: MarkerRect } | null>(null);
   // Date for a lasso draft, kept off the calendar's own selection.
   const [lassoDraftDate, setLassoDraftDate] = useState<Date | null>(null);
@@ -585,6 +592,12 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
       setAllParsedEvents([...savedUserEvts, ...cachedCaldav]);
     }
 
+    // The first opening mounts the panel before the press listener exists,
+    // so read the notebook it was opened over here as well.
+    PluginCommAPI.getCurrentFilePath()
+      .then((res: any) => setOpenedFromPath(res?.success && typeof res.result === 'string' ? res.result : null))
+      .catch(() => undefined);
+
     // The button itself is registered in index.js at startup; only the press
     // handler lives here, because it needs component state.
     try {
@@ -602,6 +615,10 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
               // screen when it was last closed (CT, 2026-12-05). The view
               // (Day Planner, Weekly Review, calendar) is kept.
               setSelectedDate(new Date());
+              setShowFromNote(false);
+              PluginCommAPI.getCurrentFilePath()
+                .then((res: any) => setOpenedFromPath(res?.success && typeof res.result === 'string' ? res.result : null))
+                .catch(() => setOpenedFromPath(null));
               return;
             }
             if (!msg || msg.id !== LASSO_BUTTON_ID || msg.pressEvent !== LASSO_PRESS_EVENT) {
@@ -633,22 +650,58 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
               dateOrder: resolveDateOrder(calendarStorage.getSettings().dateOrder),
             });
 
-            setStatusMsg(
-              `${capture.source === 'ocr' ? 'Recognised' : 'Captured'}: "${capture.text}" → ${parsed.interpretation}`
-            );
+            // Several lines: each becomes its own item, after a look at what
+            // was read (CT, 2026-12-12). "Add as one item" keeps the old way.
+            let openAsOne = true;
+            if (capture.lines && capture.lines.length > 1) {
+              const options = {
+                timeFormat: calendarStorage.getSettings().timeFormat,
+                dateOrder: resolveDateOrder(calendarStorage.getSettings().dateOrder),
+              };
+              const lines: ListLine[] = capture.lines.map(line => {
+                const p = parseCapturedText(line.text, options);
+                const time = p.hours !== undefined ? p.hours * 60 + (p.minutes ?? 0) : undefined;
+                return {
+                  title: p.title || line.text,
+                  date: p.hasDate === false ? undefined : p.date,
+                  time,
+                  kind: time !== undefined ? 'event' : 'task',
+                  source: line.text,
+                  rect: line.rect.right > line.rect.left ? line.rect : undefined,
+                };
+              });
+              openAsOne = false;
+              setLassoList({
+                lines,
+                addAsOne: () => {
+                  setLassoList(null);
+                  openSingle();
+                },
+              });
+              setStatusMsg(`Read ${lines.length} lines.`);
+            }
 
-            setEditingEvent(null);
-            setLassoDraftTitle(parsed.title || capture.text);
-            setLassoDraftParsed({ ...parsed, sourceText: capture.text, hasDate: Boolean(parsed.date) });
-            // Nothing date-like means a to-do, not an appointment.
-            setCreationType(parsed.kind);
-            // Carry the date on the draft rather than moving the calendar's
-            // selection: an undated capture must land on today, not on
-            // whatever day a previous capture left the grid sitting on.
-            // An undated capture stays undated now that a No Date section exists —
-            // defaulting to today buried it among things actually due today.
-            setLassoDraftDate(parsed.date ?? null);
-            setShowItemCreationModal(true);
+            function openSingle() {
+              setStatusMsg(
+                `${capture.source === 'ocr' ? 'Recognised' : 'Captured'}: "${capture.text}" → ${parsed.interpretation}`
+              );
+
+              setEditingEvent(null);
+              setLassoDraftTitle(parsed.title || capture.text);
+              setLassoDraftParsed({ ...parsed, sourceText: capture.text, hasDate: Boolean(parsed.date) });
+              // Nothing date-like means a to-do, not an appointment.
+              setCreationType(parsed.kind);
+              // Carry the date on the draft rather than moving the calendar's
+              // selection: an undated capture must land on today, not on
+              // whatever day a previous capture left the grid sitting on.
+              // An undated capture stays undated now that a No Date section exists —
+              // defaulting to today buried it among things actually due today.
+              setLassoDraftDate(parsed.date ?? null);
+              setShowItemCreationModal(true);
+            }
+            if (openAsOne) {
+              openSingle();
+            }
           },
         });
       }
@@ -740,12 +793,18 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     unplanTask: (task: CalendarTask, sessionId: string) => { void task; void sessionId; },
     taskNote: (task: CalendarTask) => { void task; },
     taskMeta: (task: CalendarTask): string => { void task; return ''; },
+    writtenIn: (_uid: string): boolean => false,
+    openWritten: (_uid: string): void => undefined,
   });
   const dayGridHandlers = useMemo(() => ({
     onEditEvent: (event: CalendarEvent) => dayGridLatest.current.openEvent(event),
     onNoteAction: (event: CalendarEvent, existingPath?: string) => {
       if (existingPath) dayGridLatest.current.openNote(existingPath);
-      else dayGridLatest.current.requestNote(event);
+      else if (dayGridLatest.current.writtenIn(event.uid)) {
+        dayGridLatest.current.openWritten(event.uid);
+      } else {
+        dayGridLatest.current.requestNote(event);
+      }
     },
     onDeleteEvent: (event: CalendarEvent) => dayGridLatest.current.deleteItem(event),
     typeLabel: (event: CalendarEvent) => dayGridLatest.current.typeLabel(event),
@@ -756,6 +815,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     onUnplanTask: (task: CalendarTask, sessionId: string) => dayGridLatest.current.unplanTask(task, sessionId),
     onTaskNoteAction: (task: CalendarTask) => dayGridLatest.current.taskNote(task),
     taskMeta: (task: CalendarTask) => dayGridLatest.current.taskMeta(task),
+    writtenIn: (uid: string) => dayGridLatest.current.writtenIn(uid),
   }), []);
 
   const visibleEvents = useMemo(() => {
@@ -3537,6 +3597,73 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     } catch (e) {}
   };
 
+  /**
+   * Adds each ticked line of a multi-line lasso as its own task or event, in
+   * the chosen Project, each with its own mark beside its line, then hands the
+   * user back to the note (CT, 2026-12-12).
+   */
+  const handleAddLassoList = async (choice: ListChoice) => {
+    setLassoList(null);
+    const origin = lassoOrigin.current;
+    lassoOrigin.current = null;
+    const settings = calendarStorage.getSettings();
+    const format = settings.timeFormat === '24h' ? '24h' : '12h';
+    const stamp = Date.now();
+    const feeds = settings.feeds.filter(f => f.name && !f.id.startsWith('default-sample'));
+    let added = 0;
+    let unmarked = 0;
+    for (let i = 0; i < choice.lines.length; i++) {
+      const line = choice.lines[i];
+      const day = line.date ?? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      let identity: string;
+      let state: Extract<MarkerState, { kind: 'task' | 'event' }>;
+      if (line.kind === 'task') {
+        const due = line.date
+          ? (line.time !== undefined ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, line.time) : day)
+          : undefined;
+        identity = `task-${stamp}-${i + 1}`;
+        handleCreateNewTask({
+          uid: identity, title: line.title, dueDate: due, allDay: due ? line.time === undefined : undefined,
+          projectId: choice.projectId, status: 'todo',
+        });
+        state = { kind: 'task', done: false, due, allDay: due ? line.time === undefined : undefined };
+      } else {
+        const allDay = line.time === undefined;
+        const start = allDay ? day : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, line.time);
+        const end = allDay
+          ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+          : new Date(start.getTime() + 60 * 60 * 1000);
+        const event: CalendarEvent = {
+          uid: `evt-user-${stamp}-${i + 1}`, summary: line.title, start, end, allDay, attendees: [],
+          sourceKind: 'local', calendarName: feeds[0]?.name || 'Primary Calendar',
+        } as CalendarEvent;
+        await handleCreateNewEvent(event, feeds[0]?.id || 'primary-cal', undefined, choice.projectId);
+        identity = noteIdentity(event);
+        state = { kind: 'event', start, allDay };
+      }
+      added++;
+      if (origin && line.rect && settings.markNoteFromHandwriting !== false) {
+        const text = markerText(state, format);
+        try {
+          if (await placeNoteMarker({ path: origin.path, page: origin.page, lasso: line.rect, identity, text })) {
+            calendarStorage.setMembership(identity, {
+              noteMarkerPath: origin.path, noteMarkerPage: String(origin.page), noteMarkerKind: state.kind, noteMarkerText: text,
+            });
+          } else {
+            unmarked++;
+          }
+        } catch (e) {
+          unmarked++;
+        }
+      }
+    }
+    setMembershipRevision(n => n + 1);
+    setStatusMsg(`Added ${added} item${added === 1 ? '' : 's'} from the note${unmarked ? `; ${unmarked} could not be marked` : ''}.`);
+    try {
+      PluginManager.closePluginView();
+    } catch (e) {}
+  };
+
   const handleCreateNewEvent = trackWorkspaceOperation(async (
     newEvent: CalendarEvent,
     targetFeedId: string,
@@ -4154,6 +4281,29 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
       defaultLabel: 'Standard Task Notes folder',
       templateLabel: templateLabel(settings.taskNoteTemplate || DEFAULT_SYSTEM_TEMPLATE),
     };
+  };
+
+  /** The note and page an item was written on, when it was added from handwriting. */
+  const whereWritten = (identity: string) => storedMarker(calendarStorage.getMembership(identity));
+
+  /**
+   * Opens the note at the page the item was written on (CT, 2026-12-12), so
+   * from the Day Planner you land on the writing and what is around it.
+   */
+  const openWhereWritten = async (identity: string) => {
+    const marker = whereWritten(identity);
+    if (!marker) {
+      return;
+    }
+    setShowItemCreationModal(false);
+    setDetailEvent(null);
+    await prepareForNativeFileOpen();
+    const opened = await openNoteInEditor(marker.path, marker.page);
+    if (opened.success) {
+      closePanel();
+    } else {
+      setStatusMsg(`Could not open ${marker.path.split('/').pop()}: ${opened.message}`);
+    }
   };
 
   const handleRequestTaskNote = (task: CalendarTask) => {
@@ -4904,6 +5054,11 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
 
   const resurfaceDue: ResurfaceAtom[] = dueResurfaceAtoms(atomsSummary, atomsActions, Date.now());
   const inboxShown = atomsSummary ? shownInboxAtom(atomsSummary.inbox, inboxShownId) : undefined;
+  // tasks drives it directly; events and membership are read from storage, so
+  // their changes are listed to recompute.
+  const fromNote = useMemo(() => (openedFromPath && /\.note$/i.test(openedFromPath)
+    ? itemsFromNote(openedFromPath, calendarStorage.getAllMemberships(), tasks, calendarStorage.getUserEvents())
+    : []), [openedFromPath, tasks, allParsedEvents, membershipRevision]); // eslint-disable-line react-hooks/exhaustive-deps
   const resurfaceLabel = atomsSummary
     ? resurfaceStripLabel(resurfaceDue.length, atomsSummary.inbox, inboxShown, Date.now())
     : '';
@@ -5108,10 +5263,20 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     unplanTask: handleUnplanTask,
     // Opens the linked note or PDF, or offers to create one: the same path
     // as the Tasks view's note button.
-    taskNote: handleRequestTaskNote,
+    // On a block, an item added from handwriting with no note of its own
+    // goes back to where it was written; Create Note stays in its form.
+    taskNote: task => {
+      if (!calendarStorage.getMapping(task.uid)?.notePath && whereWritten(task.uid)) {
+        openWhereWritten(task.uid).catch(() => undefined);
+      } else {
+        handleRequestTaskNote(task);
+      }
+    },
     taskMeta: task => task.dueDate
       ? `due ${isSameCalendarDay(task.dueDate, selectedDate) ? 'today' : task.dueDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
       : '',
+    writtenIn: uid => !!whereWritten(uid),
+    openWritten: uid => { openWhereWritten(uid).catch(() => undefined); },
     openEvent: handleOpenEventDetails,
     openNote: path => { void handleOpenExistingNote(path); },
     requestNote: handleRequestNoteCreation,
@@ -5289,6 +5454,28 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {lassoList ? (
+        <LassoListModal
+          lines={lassoList.lines}
+          projects={projects}
+          onAdd={choice => { handleAddLassoList(choice).catch(() => undefined); }}
+          onAddAsOne={lassoList.addAsOne}
+          onCancel={() => { setLassoList(null); lassoOrigin.current = null; setStatusMsg(''); }}
+        />
+      ) : null}
+
+      {showFromNote && fromNote.length > 0 && openedFromPath ? (
+        <FromNoteModal
+          noteName={openedFromPath.split('/').pop()?.replace(/\.note$/i, '') ?? 'this note'}
+          items={fromNote}
+          onToggleTask={task => { handleToggleTask(task).catch(() => undefined); }}
+          onEditTask={task => { setShowFromNote(false); handleEditTask(task); }}
+          onOpenEvent={event => { setShowFromNote(false); handleOpenEventDetails(event); }}
+          onWhereWritten={identity => { setShowFromNote(false); openWhereWritten(identity).catch(() => undefined); }}
+          onClose={() => setShowFromNote(false)}
+        />
+      ) : null}
 
       <Modal visible={showGuide} animationType="none" onRequestClose={() => setShowGuide(false)}>
         <HelpScreen
@@ -7245,6 +7432,9 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
           {/* Item Creation Modal (Events & Tasks) */}
           <EventDetailsModal
             event={detailEvent}
+            onOpenWhereWritten={detailEvent && whereWritten(noteIdentity(detailEvent))
+              ? event => { openWhereWritten(noteIdentity(event)).catch(() => undefined); }
+              : undefined}
             readOnly={detailEvent ? !eventIsEditable(detailEvent) : true}
             onClose={() => setDetailEvent(null)}
             onEdit={handleBeginEditEvent}
@@ -7394,6 +7584,10 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
               if (identity) unlinkExistingNote(identity);
             }}
             taskNotePath={editingTask ? calendarStorage.getMapping(editingTask.uid)?.notePath : undefined}
+            onOpenWhereWritten={(() => {
+              const identity = editingTask?.uid || (editingEvent ? noteIdentity(editingEvent) : undefined);
+              return identity && whereWritten(identity) ? () => { openWhereWritten(identity).catch(() => undefined); } : undefined;
+            })()}
             onLinkTaskNote={task => { void handleLinkExistingTaskNote(task); }}
             onTaskNoteAction={(task, existingPath) => {
               if (existingPath) {
@@ -7883,6 +8077,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                     onUnplanTask={dayGridHandlers.onUnplanTask}
                     onTaskNoteAction={dayGridHandlers.onTaskNoteAction}
                     taskMeta={dayGridHandlers.taskMeta}
+                    writtenIn={dayGridHandlers.writtenIn}
                     hourHeight={fitScheduleToScreen && scheduleSpace ? fitHourHeight(
                       scheduleSpace - events.filter(e => e.allDay).length * ALL_DAY_ROW_HEIGHT,
                       scheduleStartHour,
@@ -7920,6 +8115,14 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                         <Text allowFontScaling={false} style={styles.resurfaceStripQuietText} numberOfLines={1}>{resurfaceLabel}</Text>
                       </View>
                     )
+                  ) : null}
+                  {/* Items added from handwriting in the notebook SNFolio was
+                      opened over (CT, 2026-12-12). Hidden when there are none. */}
+                  {fromNote.length > 0 ? (
+                    <TouchableOpacity style={styles.resurfaceStrip} accessibilityRole="button" onPress={() => setShowFromNote(true)}>
+                      <Text allowFontScaling={false} style={styles.resurfaceStripText} numberOfLines={1}>{fromNoteLabel(fromNote)}</Text>
+                      <Text allowFontScaling={false} style={styles.resurfaceStripAction}>›</Text>
+                    </TouchableOpacity>
                   ) : null}
                   <PlannerSection id="tasks" title="Tasks & Deliverables" summary={`${countOpenTasks(daySections)} needing attention`}>
                   <View style={styles.subHeader}>

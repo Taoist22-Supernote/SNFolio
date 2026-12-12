@@ -1,4 +1,6 @@
 import { formatTimeOfDay, minutesFromDate, TimeFormat } from './timeOfDay';
+import { isDone } from './taskModel';
+import { CalendarEvent, CalendarTask, ItemMembership } from './types';
 
 /**
  * A marker SNFolio leaves in the note beside writing added with Add to
@@ -111,4 +113,50 @@ export function storedMarker(entry: {
   }
   const kind = entry.noteMarkerKind === 'event' ? 'event' : 'task';
   return { path: entry.noteMarkerPath, page, kind, text: entry.noteMarkerText ?? '' };
+}
+
+/** /sdcard and /storage/emulated/0 are the same place. */
+const samePlace = (a: string, b: string) =>
+  a.replace(/^\/(sdcard|storage\/emulated\/0)(?=\/)/, '') === b.replace(/^\/(sdcard|storage\/emulated\/0)(?=\/)/, '');
+
+export type FromNoteItem =
+  | { kind: 'task'; identity: string; page: number; task: CalendarTask }
+  | { kind: 'event'; identity: string; page: number; event: CalendarEvent };
+
+/**
+ * The items added from handwriting in this notebook (CT, 2026-12-12), in page
+ * order, for the Day Planner's "From this note" line. Deleted items are left
+ * out: their marks already say ☒.
+ */
+export function itemsFromNote(
+  notePath: string,
+  memberships: Record<string, ItemMembership>,
+  tasks: CalendarTask[],
+  events: CalendarEvent[],
+): FromNoteItem[] {
+  const items: FromNoteItem[] = [];
+  for (const [identity, entry] of Object.entries(memberships)) {
+    const marker = storedMarker(entry);
+    if (!marker || !samePlace(marker.path, notePath)) {
+      continue;
+    }
+    if (marker.kind === 'task') {
+      const task = tasks.find(t => t.uid === identity);
+      if (task) {
+        items.push({ kind: 'task', identity, page: marker.page, task });
+      }
+    } else {
+      const event = events.find(e => e.uid === identity);
+      if (event) {
+        items.push({ kind: 'event', identity, page: marker.page, event });
+      }
+    }
+  }
+  return items.sort((a, b) => a.page - b.page || a.identity.localeCompare(b.identity));
+}
+
+/** "📝 From this note: 3 · 1 done" (done counts tasks only). */
+export function fromNoteLabel(items: FromNoteItem[]): string {
+  const done = items.filter(item => item.kind === 'task' && isDone(item.task)).length;
+  return `📝 From this note: ${items.length}${done ? ` · ${done} done` : ''}`;
 }
