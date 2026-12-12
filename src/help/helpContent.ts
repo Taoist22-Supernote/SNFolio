@@ -12,7 +12,7 @@
  * transpile it on its own.
  */
 
-export const HELP_VERSION = '0.1.36';
+export const HELP_VERSION = '0.1.39';
 
 export type HelpBlock =
   | { kind: 'para'; text: string }

@@ -8,6 +8,18 @@ import type {Release} from './versionLogic';
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.1.39',
+    date: 'Dec 2026',
+    summary: 'Handwriting added to the calendar is marked in your note.',
+    items: [
+      'Add to Calendar leaves a mark beside your writing: ☐ due Fri 11/20, or 📅 with the time. Ticking the task turns it to ☑.',
+      '📍 on the item goes back to where you wrote it. Opened from that notebook, 📝 From this note lists what came from it.',
+      'Lasso several lines to add each as its own task or event.',
+      'A new task can be planned, and given its own note, as soon as it is saved.',
+      'Fixed: Add to Calendar could stop on the Month view when SNFolio had to start.',
+    ],
+  },
+  {
     version: '0.1.38',
     date: 'Dec 2026',
     summary: "What's New, Version History, and opening on today.",
