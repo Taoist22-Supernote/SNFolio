@@ -611,7 +611,6 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     // the handling lives here, because it needs component state. A press
     // that started SNFolio fresh waited for this point, after loading.
     try {
-      {
         const onButtonPress = async (msg: any) => {
             // The SDK sends { id, name, icon, pressEvent }. The previous guard
             // tested msg.action and msg.buttonId — neither field exists, so it
@@ -720,7 +719,6 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
         if (waiting) {
           onButtonPress(waiting).catch(() => undefined);
         }
-      }
     } catch (e) {}
 
       // Before any sync can change anything.
