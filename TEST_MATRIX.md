@@ -597,3 +597,10 @@ Diagnostic hidden before release (maintainer decision 2026-09-23): the timings t
 | MRK-16 | Lasso a line, Add to Calendar as a **Task**, tick **⏱ Plan time after saving** and **📝 Create a note after saving**, save | The planner opens on it; put it on the schedule; then Create Task Note opens; create it (the new note opens) or Cancel (back in your original note). The task has its block, its note and its 📍. |
 | MRK-17 | Same with only **⏱ Plan time after saving** | After the planner, you are back in your note. |
 | MRK-18 | Write "11-20-2026 2:00P Call advisor", lasso it, Add to Calendar as a **Task** with **⏱ Plan time after saving** | The planner opens on Fri, Nov 20 at **2:00 PM** (not the first free slot), and keeps 2:00 PM when you change the length. With no time written, it opens on the first free slot as before. |
+
+## Presses that start SNFolio fresh — local validation
+
+| ID | Test | Expected result |
+|---|---|---|
+| BTN-01 | Restart the Supernote (so SNFolio is not loaded), open a notebook, lasso a line, tap **Add to Calendar** | After loading, the creation form opens with what was read; it does not stop on the Month view. |
+| BTN-02 | Restart again, open a notebook and tap SNFolio in the toolbar | It opens on today (and From this note shows, if the notebook has items). |

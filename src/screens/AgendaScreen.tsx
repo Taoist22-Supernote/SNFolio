@@ -18,6 +18,7 @@ import { TimeFormatContext } from './TimeFormatContext';
 import { TimeFormat, formatDateTime, formatTimeOfDay, minutesFromDate } from '../domain/timeOfDay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DeviceEventEmitter,
   Dimensions,
   Modal,
   NativeModules,
@@ -188,6 +189,7 @@ import { areaArchiveState, projectArchiveState } from '../domain/paraArchive';
 import { PlannedStep } from '../domain/stepPlans';
 import { StepPlanModal } from './StepPlanModal';
 import { HelpScreen } from './HelpScreen';
+import { BUTTON_PRESS_EVENT, consumePendingPress } from '../app/buttonEvents';
 import { fromNoteLabel, itemsFromNote, markerText, MarkerState, Rect as MarkerRect, storedMarker } from '../domain/noteMarkers';
 import { FromNoteModal } from './FromNoteModal';
 import { LassoListModal, ListChoice, ListLine } from './LassoListModal';
@@ -605,12 +607,12 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
       .then((res: any) => setOpenedFromPath(res?.success && typeof res.result === 'string' ? res.result : null))
       .catch(() => undefined);
 
-    // The button itself is registered in index.js at startup; only the press
-    // handler lives here, because it needs component state.
+    // index.js catches every press from startup (src/app/buttonEvents);
+    // the handling lives here, because it needs component state. A press
+    // that started SNFolio fresh waited for this point, after loading.
     try {
-      if (PluginManager && PluginManager.registerButtonListener) {
-        PluginManager.registerButtonListener({
-          onButtonPress: async (msg: any) => {
+      {
+        const onButtonPress = async (msg: any) => {
             // The SDK sends { id, name, icon, pressEvent }. The previous guard
             // tested msg.action and msg.buttonId — neither field exists, so it
             // returned on every press and the handler never ran.
@@ -709,8 +711,15 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
             if (openAsOne) {
               openSingle();
             }
-          },
+        };
+        DeviceEventEmitter.addListener(BUTTON_PRESS_EVENT, (msg: any) => {
+          consumePendingPress();
+          onButtonPress(msg).catch(() => undefined);
         });
+        const waiting = consumePendingPress();
+        if (waiting) {
+          onButtonPress(waiting).catch(() => undefined);
+        }
       }
     } catch (e) {}
 

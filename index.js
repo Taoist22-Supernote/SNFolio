@@ -1,8 +1,9 @@
-import {AppRegistry, Image} from 'react-native';
+import {AppRegistry, DeviceEventEmitter, Image} from 'react-native';
 import App from './App';
 import {name as appName} from './app.json';
 import {PluginManager} from 'sn-plugin-lib';
 import {LASSO_BUTTON_ID, TOOLBAR_BUTTON_ID} from './src/domain/buttonIds';
+import {BUTTON_PRESS_EVENT, setPendingPress} from './src/app/buttonEvents';
 
 const BUTTON_TYPE_TOOLBAR = 1;
 const BUTTON_TYPE_LASSO = 2;
@@ -33,4 +34,15 @@ PluginManager.registerButton(BUTTON_TYPE_LASSO, ['NOTE'], {
   icon: Image.resolveAssetSource(require('./assets/icon.png')).uri,
   editDataTypes: ALL_LASSO_DATA_TYPES,
   showType: SHOW_TYPE_WITH_UI,
+});
+
+// Presses are caught here, from startup, not by the screen: a press that
+// starts SNFolio fresh arrives before the screen has loaded and would be
+// lost (Add to Calendar then opened on the Month view with no form). It is
+// parked for the screen to take once ready, and announced for when it is.
+PluginManager.registerButtonListener({
+  onButtonPress(msg) {
+    setPendingPress(msg || {});
+    DeviceEventEmitter.emit(BUTTON_PRESS_EVENT, msg || {});
+  },
 });
