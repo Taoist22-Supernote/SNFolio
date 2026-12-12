@@ -800,7 +800,6 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     unplanTask: (task: CalendarTask, sessionId: string) => { void task; void sessionId; },
     taskNote: (task: CalendarTask) => { void task; },
     taskMeta: (task: CalendarTask): string => { void task; return ''; },
-    writtenIn: (_uid: string): boolean => false,
     openWritten: (_uid: string): void => undefined,
   });
   const dayGridHandlers = useMemo(() => ({
@@ -818,7 +817,6 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     onUnplanTask: (task: CalendarTask, sessionId: string) => dayGridLatest.current.unplanTask(task, sessionId),
     onTaskNoteAction: (task: CalendarTask) => dayGridLatest.current.taskNote(task),
     taskMeta: (task: CalendarTask) => dayGridLatest.current.taskMeta(task),
-    writtenIn: (uid: string) => dayGridLatest.current.writtenIn(uid),
     onWhereWritten: (uid: string) => dayGridLatest.current.openWritten(uid),
   }), []);
 
@@ -3591,6 +3589,8 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
             noteMarkerKind: state.kind,
             noteMarkerText: text,
           });
+          // The Day Planner's 📍 and From this note read this; redraw them.
+          setMembershipRevision(n => n + 1);
         }
       } catch (error: any) {
         setStatusMsg(`Saved, but the note could not be marked: ${error?.message || 'unknown error'}`);
@@ -5090,6 +5090,18 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
   const inboxShown = atomsSummary ? shownInboxAtom(atomsSummary.inbox, inboxShownId) : undefined;
   // tasks drives it directly; events and membership are read from storage, so
   // their changes are listed to recompute.
+  // Items with a mark in a note, for the schedule's 📍. A value, not a
+  // lookup function: the grid is memoised and only redraws when a prop
+  // changes, so a mark saved after the block was drawn has to change one.
+  const writtenIds = useMemo(() => {
+    const ids: Record<string, true> = {};
+    for (const [identity, entry] of Object.entries(calendarStorage.getAllMemberships())) {
+      if (storedMarker(entry)) {
+        ids[identity] = true;
+      }
+    }
+    return ids;
+  }, [membershipRevision, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const fromNote = useMemo(() => (openedFromPath && /\.note$/i.test(openedFromPath)
     ? itemsFromNote(openedFromPath, calendarStorage.getAllMemberships(), tasks, calendarStorage.getUserEvents())
     : []), [openedFromPath, tasks, allParsedEvents, membershipRevision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -5301,7 +5313,6 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     taskMeta: task => task.dueDate
       ? `due ${isSameCalendarDay(task.dueDate, selectedDate) ? 'today' : task.dueDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
       : '',
-    writtenIn: uid => !!whereWritten(uid),
     openWritten: uid => { openWhereWritten(uid).catch(() => undefined); },
     openEvent: handleOpenEventDetails,
     openNote: path => { void handleOpenExistingNote(path); },
@@ -8124,7 +8135,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
                     onUnplanTask={dayGridHandlers.onUnplanTask}
                     onTaskNoteAction={dayGridHandlers.onTaskNoteAction}
                     taskMeta={dayGridHandlers.taskMeta}
-                    writtenIn={dayGridHandlers.writtenIn}
+                    writtenIds={writtenIds}
                     onWhereWritten={dayGridHandlers.onWhereWritten}
                     hourHeight={fitScheduleToScreen && scheduleSpace ? fitHourHeight(
                       scheduleSpace - events.filter(e => e.allDay).length * ALL_DAY_ROW_HEIGHT,

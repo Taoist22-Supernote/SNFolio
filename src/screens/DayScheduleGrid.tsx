@@ -50,11 +50,12 @@ interface DayScheduleGridProps {
   /** Short context for a task block, e.g. "due Fri". */
   taskMeta?: (task: CalendarTask) => string;
   /**
-   * True for an item added from handwriting that has a mark in a note
-   * (2026-12-12): its block gets a 📍 beside its own note button, going back
-   * to where it was written.
+   * Items added from handwriting that have a mark in a note (2026-12-12):
+   * their block gets a 📍 beside its own note button, going back to where
+   * it was written. A value rather than a lookup, so a mark saved after the
+   * grid was drawn redraws it (the grid is memoised).
    */
-  writtenIn?: (uid: string) => boolean;
+  writtenIds?: Record<string, true>;
   onWhereWritten?: (uid: string) => void;
 }
 
@@ -94,7 +95,7 @@ function DayScheduleGridInner({
   onUnplanTask,
   onTaskNoteAction,
   taskMeta,
-  writtenIn,
+  writtenIds,
   onWhereWritten,
 }: DayScheduleGridProps): React.JSX.Element {
   const timeFormat = useTimeFormat();
@@ -226,7 +227,7 @@ function DayScheduleGridInner({
                       </Text>
                     </TouchableOpacity>
                   )}
-                  {blockHeight < ACTIONS_MIN_HEIGHT && writtenIn?.(task.uid) && onWhereWritten && (
+                  {blockHeight < ACTIONS_MIN_HEIGHT && writtenIds?.[task.uid] && onWhereWritten && (
                     <TouchableOpacity style={styles.workIconBtn} hitSlop={ICON_HIT_SLOP}
                       onPress={() => onWhereWritten(task.uid)} accessibilityLabel={`Where ${task.title} was written`}>
                       <Text allowFontScaling={false} style={[styles.workIcon, inverted && styles.workTextNow]}>📍</Text>
@@ -260,7 +261,7 @@ function DayScheduleGridInner({
                         </Text>
                       </TouchableOpacity>
                     )}
-                    {writtenIn?.(task.uid) && onWhereWritten && (
+                    {writtenIds?.[task.uid] && onWhereWritten && (
                       <TouchableOpacity style={styles.whereBtn} onPress={() => onWhereWritten(task.uid)}
                         accessibilityLabel={`Where ${task.title} was written`}>
                         <Text allowFontScaling={false} style={[styles.blockAction, inverted && styles.workTextNow]}>📍</Text>
@@ -320,7 +321,7 @@ function DayScheduleGridInner({
                     {noteActionLabel(existingPath)}
                   </Text>
                 </TouchableOpacity>
-                {writtenIn?.(event.uid) && onWhereWritten && (
+                {writtenIds?.[event.uid] && onWhereWritten && (
                   <TouchableOpacity style={styles.whereBtn} onPress={() => onWhereWritten(event.uid)}
                     accessibilityLabel={`Where ${event.summary} was written`}>
                     <Text allowFontScaling={false} style={styles.blockAction}>📍</Text>

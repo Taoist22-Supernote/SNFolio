@@ -154,7 +154,7 @@ describe('work blocks on the schedule', () => {
   test('a block added from handwriting keeps its own note button and gets a 📍', () => {
     const onTaskNoteAction = jest.fn();
     const onWhereWritten = jest.fn();
-    const tree = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIn: uid => uid === 'essay' });
+    const tree = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIds: { essay: true } });
     expect(textOf(tree)).toContain('📝 Create Note');
     const where = tree.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Where Draft essay was written');
     act(() => where[0].props.onPress());
@@ -162,8 +162,24 @@ describe('work blocks on the schedule', () => {
     pressLabel(tree, '📝 Create Note');
     expect(onTaskNoteAction).toHaveBeenCalledWith(essay);
     // Not written by hand: no 📍.
-    const plain = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIn: () => false });
+    const plain = render(at(9), { onTaskNoteAction, onWhereWritten, events: [], writtenIds: {} });
     expect(plain.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Where Draft essay was written')).toHaveLength(0);
+  });
+
+  test('a mark saved after the block was drawn still brings its 📍', () => {
+    const props = { onTaskNoteAction: jest.fn(), onWhereWritten: jest.fn(), events: [] };
+    const where = (t: TestRenderer.ReactTestRenderer) =>
+      t.root.findAll(n => n.type === TouchableOpacity && n.props.accessibilityLabel === 'Where Draft essay was written');
+    const tree = render(at(9), { ...props, writtenIds: {} });
+    expect(where(tree)).toHaveLength(0);
+    act(() => tree.update(
+      <LinkedFilePathsContext.Provider value={{}}>
+        <DayScheduleGrid startHour={8} endHour={20} notePaths={{}} onEditEvent={jest.fn()} onNoteAction={jest.fn()}
+          onDeleteEvent={jest.fn()} typeLabel={() => ''} workBlocks={workBlocksForDay([essay], at(0))} now={at(9)}
+          taskMeta={() => 'due Fri'} {...props} writtenIds={{ essay: true }} />
+      </LinkedFilePathsContext.Provider>,
+    ));
+    expect(where(tree).length).toBeGreaterThan(0);
   });
 
   test('an event\'s note does not label a task block', () => {
