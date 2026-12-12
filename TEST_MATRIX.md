@@ -574,3 +574,17 @@ Diagnostic hidden before release (maintainer decision 2026-09-23): the timings t
 |---|---|---|
 | OPN-01 | In the Day Planner, go to another day (e.g. Next › twice), close SNFolio, then open it again from the toolbar | It opens on today, in the Day Planner. |
 | OPN-02 | Same in Week View or Month View | It opens on today's week or month, in the same view. |
+
+## Marks in the note — local validation
+
+| ID | Test | Expected result |
+|---|---|---|
+| MRK-01 | In a notebook, write "11-20-2026 Read ch 4", lasso it, Add to Calendar, save it as a task | Back in the note, **☐ due Fri 11/20** sits to the right of the writing (or under it if it is near the right edge). |
+| MRK-02 | Same with a timed event, e.g. "11-20-2026 2:00P Study group" | The mark reads **📅 Fri 11/20 2:00 PM**. |
+| MRK-03 | Open SNFolio from that same note and tick the task | Close SNFolio: the mark reads **☑ due Fri 11/20**. Untick it: **☐** again. |
+| MRK-04 | Open a different note, open SNFolio there and tick the task | Open the first note: the mark reads **☑**. |
+| MRK-05 | Change the task's due date to Saturday | The mark reads **☐ due Sat 11/21**. |
+| MRK-06 | Delete the event | Its mark reads **☒ Fri 11/20 2:00 PM**. |
+| MRK-07 | Move a mark with the lasso, then tick its task | The moved mark changes to ☑. |
+| MRK-08 | Turn off **Mark the note when adding from handwriting** in Notes & Storage, add another item from handwriting | No mark is placed; existing marks still update. |
+| MRK-09 | Back up, restore | Marks still update after the restore. |

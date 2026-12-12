@@ -170,6 +170,28 @@ export const HELP_TOPICS: HelpTopic[] = [
           },
         ],
       },
+      {
+        heading: 'The mark in your note',
+        blocks: [
+          {
+            kind: 'para',
+            text: 'After you add something from handwriting, SNFolio leaves a small mark beside the writing: ☐ due Fri 11/20 for a task, 📅 Fri 11/20 2:00 PM for an event.',
+          },
+          {
+            kind: 'bullets',
+            items: [
+              'Tick the task in SNFolio — the mark becomes ☑, even with the note closed. Reopen it and ☐ comes back.',
+              'Change the date — the mark’s date changes too.',
+              'Delete the item — the mark becomes ☒. Nothing is removed from your note.',
+            ],
+          },
+          {
+            kind: 'note',
+            label: 'One way only',
+            text: 'Ticking the box by hand in the note does not tick the task: plugins cannot respond to taps in a note. Turn marks off in ⚙ → Connections & Settings → Notes & Storage.',
+          },
+        ],
+      },
     ],
   },
   {

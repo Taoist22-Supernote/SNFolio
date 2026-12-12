@@ -188,6 +188,8 @@ import { areaArchiveState, projectArchiveState } from '../domain/paraArchive';
 import { PlannedStep } from '../domain/stepPlans';
 import { StepPlanModal } from './StepPlanModal';
 import { HelpScreen } from './HelpScreen';
+import { markerText, MarkerState, Rect as MarkerRect, storedMarker } from '../domain/noteMarkers';
+import { placeNoteMarker, readLassoRect, updateNoteMarker } from '../supernote/noteMarkerService';
 import { useVersionNotes } from '../whatsNew/useVersionNotes';
 import { asyncSeenStore } from '../whatsNew/asyncSeenStore';
 import { RELEASES } from '../whatsNew/releaseNotes';
@@ -413,6 +415,12 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
   const [lassoDraftTitle, setLassoDraftTitle] = useState<string>('');
   // Parsed date/time from a lasso capture, used to prefill the modal.
   const [lassoDraftParsed, setLassoDraftParsed] = useState<ParsedCapture | null>(null);
+  /**
+   * Where the lassoed writing is, read while the lasso is live, so the saved
+   * item can leave a marker beside it (CT, 2026-12-12).
+   */
+  const [markNoteFromHandwriting, setMarkNoteFromHandwriting] = useState(true);
+  const lassoOrigin = useRef<{ path: string; page: number; rect: MarkerRect } | null>(null);
   // Date for a lasso draft, kept off the calendar's own selection.
   const [lassoDraftDate, setLassoDraftDate] = useState<Date | null>(null);
   const [tasks, setTasks] = useState<CalendarTask[]>([]);
@@ -520,6 +528,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     setCalendarFeeds([...settings.feeds]);
     setViewMode(settings.defaultViewMode || 'month');
     setTimeFormat(settings.timeFormat === '24h' ? '24h' : '12h');
+    setMarkNoteFromHandwriting(settings.markNoteFromHandwriting !== false);
     setHideAllDay(settings.hideAllDayEvents);
     setHideSolo(settings.hideSoloEvents);
     setTargetNotesDir(settings.notesDirectory || '/storage/emulated/0/Note/Meetings');
@@ -600,7 +609,17 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
             }
 
             setStatusMsg('Reading selection...');
+            // The lasso's box first, while it is still live.
+            const lassoRect = await readLassoRect();
             const capture = await captureLassoText();
+            lassoOrigin.current = null;
+            try {
+              const originPath = capture.notePath ?? (await PluginCommAPI.getCurrentFilePath() as any)?.result;
+              const originPage = capture.pageNum ?? (await PluginCommAPI.getCurrentPageNum() as any)?.result;
+              if (lassoRect && typeof originPath === 'string' && /\.note$/i.test(originPath) && typeof originPage === 'number') {
+                lassoOrigin.current = { path: originPath, page: originPage, rect: lassoRect };
+              }
+            } catch (e) {}
 
             if (!capture.text) {
               setStatusMsg('Nothing recognised in that selection — try selecting the writing again.');
@@ -3420,6 +3439,104 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     setPendingDeleteEvent(null);
   });
 
+  /**
+   * Keeps the note markers in step with their items: ☑ when a task is
+   * ticked (anywhere, including by sync), ☐ when reopened, the new date when
+   * it moves, ☒ when deleted. Each marker remembers what it last said, so only
+   * the ones that differ are rewritten and nothing is read otherwise.
+   */
+  const markersRunning = useRef(false);
+  const markersAgain = useRef(false);
+  const syncNoteMarkers = async () => {
+    // Before saved data has loaded every item would look deleted, and its
+    // marker would wrongly turn to ☒.
+    if (!calendarStorage.isLoaded()) {
+      return;
+    }
+    if (markersRunning.current) {
+      markersAgain.current = true;
+      return;
+    }
+    markersRunning.current = true;
+    try {
+      do {
+        markersAgain.current = false;
+        const settings = calendarStorage.getSettings();
+        const format = settings.timeFormat === '24h' ? '24h' : '12h';
+        const storedTasks = calendarStorage.getTasks();
+        for (const [identity, entry] of Object.entries(calendarStorage.getAllMemberships())) {
+          const marker = storedMarker(entry);
+          if (!marker) {
+            continue;
+          }
+          let state: MarkerState = { kind: 'removed' };
+          if (marker.kind === 'task') {
+            const task = storedTasks.find(t => t.uid === identity);
+            if (task) {
+              state = { kind: 'task', done: isDone(task), due: task.dueDate, allDay: task.allDay };
+            }
+          } else {
+            // Stored events, not the ones on screen: a marker is only ever
+            // made for an event created here, and the screen list fills late.
+            const event = calendarStorage.getUserEvents().find(e => noteIdentity(e) === identity || e.uid === identity);
+            if (event) {
+              state = { kind: 'event', start: event.start, allDay: event.allDay };
+            }
+          }
+          const text = markerText(state, format, marker.text);
+          if (text === marker.text) {
+            continue;
+          }
+          try {
+            const result = await updateNoteMarker({ path: marker.path, page: marker.page, identity, text });
+            calendarStorage.setMembership(identity, result === 'missing'
+              // Gone from its page (deleted, or cut to another page): forget it.
+              ? { noteMarkerPath: undefined, noteMarkerPage: undefined, noteMarkerKind: undefined, noteMarkerText: undefined }
+              : { noteMarkerText: text });
+          } catch (e) {
+            // A note that can't be read right now: tried again on the next change.
+          }
+        }
+      } while (markersAgain.current);
+    } finally {
+      markersRunning.current = false;
+    }
+  };
+  useEffect(() => {
+    syncNoteMarkers().catch(() => undefined);
+  }, [tasks, allParsedEvents]);
+
+  /**
+   * After an item made with Add to Calendar is saved: leave a marker beside
+   * the lassoed writing (☐ for a task, 📅 for an event, with its date), then
+   * hand the user back to their note. A marker that can't be placed never
+   * stops the item being saved.
+   */
+  const finishFromLasso = async (identity: string, state: Extract<MarkerState, { kind: 'task' | 'event' }>) => {
+    const origin = lassoOrigin.current;
+    lassoOrigin.current = null;
+    const settings = calendarStorage.getSettings();
+    if (origin && settings.markNoteFromHandwriting !== false) {
+      const text = markerText(state, settings.timeFormat === '24h' ? '24h' : '12h');
+      try {
+        const placed = await placeNoteMarker({ path: origin.path, page: origin.page, lasso: origin.rect, identity, text });
+        if (placed) {
+          calendarStorage.setMembership(identity, {
+            noteMarkerPath: origin.path,
+            noteMarkerPage: String(origin.page),
+            noteMarkerKind: state.kind,
+            noteMarkerText: text,
+          });
+        }
+      } catch (error: any) {
+        setStatusMsg(`Saved, but the note could not be marked: ${error?.message || 'unknown error'}`);
+      }
+    }
+    try {
+      PluginManager.closePluginView();
+    } catch (e) {}
+  };
+
   const handleCreateNewEvent = trackWorkspaceOperation(async (
     newEvent: CalendarEvent,
     targetFeedId: string,
@@ -3465,9 +3582,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
         setLassoDraftParsed(null);
         setLassoDraftTitle('');
         setLassoDraftDate(null);
-        try {
-          PluginManager.closePluginView();
-        } catch (e) {}
+        await finishFromLasso(asTask.uid, { kind: 'task', done: false, due: asTask.dueDate, allDay: asTask.allDay });
       }
       return;
     }
@@ -3513,9 +3628,7 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
     if (cameFromLasso) {
       setLassoDraftParsed(null);
       setLassoDraftTitle('');
-      try {
-        PluginManager.closePluginView();
-      } catch (e) {}
+      await finishFromLasso(identity, { kind: 'event', start: newEvent.start, allDay: newEvent.allDay });
     }
   });
 
@@ -4734,9 +4847,9 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
       setLassoDraftParsed(null);
       setLassoDraftTitle('');
       setLassoDraftDate(null);
-      try {
-        PluginManager.closePluginView();
-      } catch (e) {}
+      finishFromLasso(withState.uid, {
+        kind: 'task', done: isDone(withState), due: withState.dueDate, allDay: withState.allDay,
+      }).catch(() => undefined);
     }
   };
 
@@ -6290,6 +6403,14 @@ export function AgendaScreen({ onWorkspaceRestored = () => {}, workspaceNotice =
 
           {settingsTab === 'notes' && (
             <>
+          <SettingChoice
+            label="Mark the note when adding from handwriting (☐ / 📅 beside the writing)"
+            value={markNoteFromHandwriting}
+            onChange={on => {
+              setMarkNoteFromHandwriting(on);
+              calendarStorage.updateSettings({ markNoteFromHandwriting: on });
+            }}
+          />
           <View style={styles.notesSettingsStack}>
             <View>
               <Text allowFontScaling={false} style={styles.sectionTitle}>Daily Note Filename</Text>

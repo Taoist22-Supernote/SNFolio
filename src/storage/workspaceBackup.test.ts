@@ -222,3 +222,12 @@ test('work sessions survive backup and restore, and an 0.1.33 backup restores as
   old.data.tasks = [{ uid: 'bad', title: 'Bad', completed: false, workSessions: [{ id: 's1', start: '2026-11-17T14:00:00.000Z', minutes: 60, done: 'yes' }] }];
   expect(() => parseWorkspaceBackup(JSON.stringify(old))).toThrow('tasks.workSessions');
 });
+
+test('a backup keeps note markers and the on/off settings that go with them (2026-12-12)', async () => {
+  const { backup } = await fixture();
+  backup.data.itemMembership.task = {
+    noteMarkerPath: '/storage/emulated/0/Note/Lecture.note', noteMarkerPage: '0', noteMarkerKind: 'task', noteMarkerText: '☐ due Fri 11/20',
+  };
+  backup.data.settings = { ...backup.data.settings, markNoteFromHandwriting: false, showAtomsResurface: false };
+  expect(() => parseWorkspaceBackup(JSON.stringify(backup))).not.toThrow();
+});

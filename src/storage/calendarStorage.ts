@@ -991,7 +991,7 @@ export class CalendarStorage {
     const merged = { ...this.getMembership(identity), ...entry };
     // Dropping empty entries keeps the store from growing a row per item that
     // was assigned and then cleared.
-    if (!merged.areaId && !merged.projectId && !merged.typeId && !merged.eventDesignation) delete this.membership[identity];
+    if (!merged.areaId && !merged.projectId && !merged.typeId && !merged.eventDesignation && !merged.noteMarkerPath) delete this.membership[identity];
     else this.membership[identity] = merged;
     void this.save();
   }

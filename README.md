@@ -88,6 +88,15 @@ creation form already filled in. Saving returns you to your note.
 > a recogniser behaviour, not a parsing bug; the same content simply recognises far better as one
 > line.
 
+**A mark in your note.** After you save, SNFolio leaves a small typed mark just to the right of
+the lassoed writing (or under it, if there is no room): **☐ due Fri 11/20** for a task, **📅 Fri 11/20
+2:00 PM** for an event. When you tick the task anywhere in SNFolio, or it is ticked by a sync, the
+mark becomes **☑**; reopening it puts **☐** back, moving its date updates the date, and deleting the
+item turns the mark to **☒**. Nothing is ever removed from your note. The mark only shows the state:
+plugins cannot react to taps in a note, so ticking it by hand there does not tick the task. You can
+move the mark with the lasso and it is still found. Turn it off under **⚙ → Connections & Settings
+→ Notes & Storage → Mark the note when adding from handwriting**.
+
 The creation form always shows what was read and how it was interpreted, so check it before
 saving:
 

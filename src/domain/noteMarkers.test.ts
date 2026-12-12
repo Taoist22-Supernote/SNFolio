@@ -1,0 +1,60 @@
+import { markerId, markerRect, markerText, storedMarker } from './noteMarkers';
+
+const fri = new Date(2026, 10, 20); // Fri 20 Nov 2026
+const at2pm = new Date(2026, 10, 20, 14);
+
+describe('what a marker says', () => {
+  test('a task: box, then when it is due', () => {
+    expect(markerText({ kind: 'task', done: false, due: fri, allDay: true }, '12h')).toBe('☐ due Fri 11/20');
+    expect(markerText({ kind: 'task', done: true, due: fri, allDay: true }, '12h')).toBe('☑ due Fri 11/20');
+    expect(markerText({ kind: 'task', done: false, due: at2pm, allDay: false }, '12h')).toBe('☐ due Fri 11/20 2:00 PM');
+    expect(markerText({ kind: 'task', done: false }, '12h')).toBe('☐');
+  });
+
+  test('an event: calendar, day and time', () => {
+    expect(markerText({ kind: 'event', start: at2pm, allDay: false }, '12h')).toBe('📅 Fri 11/20 2:00 PM');
+    expect(markerText({ kind: 'event', start: at2pm, allDay: false }, '24h')).toBe('📅 Fri 11/20 14:00');
+    expect(markerText({ kind: 'event', start: fri, allDay: true }, '12h')).toBe('📅 Fri 11/20');
+  });
+
+  test('a removed item keeps what it said, behind ☒', () => {
+    expect(markerText({ kind: 'removed' }, '12h', '☐ due Fri 11/20')).toBe('☒ due Fri 11/20');
+    expect(markerText({ kind: 'removed' }, '12h', '📅 Fri 11/20 2:00 PM')).toBe('☒ Fri 11/20 2:00 PM');
+    expect(markerText({ kind: 'removed' }, '12h', '☐')).toBe('☒');
+    expect(markerText({ kind: 'removed' }, '12h', '☒ due Fri 11/20')).toBe('☒ due Fri 11/20');
+  });
+
+  test('the id it carries', () => {
+    expect(markerId('task-1')).toBe('snfolio:task-1');
+  });
+});
+
+describe('where a marker goes', () => {
+  const page = { width: 1404, height: 1872 };
+
+  test('to the right of the writing, level with its top', () => {
+    expect(markerRect({ left: 100, top: 300, right: 600, bottom: 360 }, page)).toMatchObject({ left: 624, top: 300 });
+  });
+
+  test('below it when there is no room on the right', () => {
+    expect(markerRect({ left: 100, top: 300, right: 1300, bottom: 360 }, page)).toMatchObject({ left: 100, top: 372 });
+  });
+
+  test('never off the page', () => {
+    const r = markerRect({ left: 100, top: 1800, right: 1350, bottom: 1860 }, page);
+    expect(r.bottom).toBeLessThanOrEqual(page.height);
+    expect(r.right).toBeLessThanOrEqual(page.width);
+  });
+});
+
+describe('the stored marker', () => {
+  test('read from the membership strings', () => {
+    expect(storedMarker({ noteMarkerPath: '/Note/a.note', noteMarkerPage: '2', noteMarkerKind: 'event', noteMarkerText: '📅 Fri 11/20' }))
+      .toEqual({ path: '/Note/a.note', page: 2, kind: 'event', text: '📅 Fri 11/20' });
+  });
+
+  test('none without a path or a valid page', () => {
+    expect(storedMarker({})).toBeUndefined();
+    expect(storedMarker({ noteMarkerPath: '/Note/a.note', noteMarkerPage: 'x' })).toBeUndefined();
+  });
+});

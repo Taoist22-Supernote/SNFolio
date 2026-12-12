@@ -165,6 +165,15 @@ export interface ItemMembership {
    * creation. This field decides where the *next* note goes.
    */
   typeId?: string;
+  /**
+   * The marker Add to Calendar left in the note beside the lassoed writing
+   * (CT, 2026-12-12): where it is and what it last said. All strings, as the
+   * membership record is. See domain/noteMarkers.
+   */
+  noteMarkerPath?: string;
+  noteMarkerPage?: string;
+  noteMarkerKind?: string;
+  noteMarkerText?: string;
 }
 
 /**
@@ -381,6 +390,8 @@ export interface CalendarSettings {
   nomadPlannerSections?: Partial<Record<'schedule' | 'journal' | 'focus' | 'tasks' | 'projects' | 'tomorrow', boolean>>;
   /** Day Planner Resurface strip from the Atoms plugin; absent = shown. */
   showAtomsResurface?: boolean;
+  /** Leave ☐ / 📅 beside writing added with Add to Calendar. Absent means on. */
+  markNoteFromHandwriting?: boolean;
   /**
    * The Atoms Inbox atom the strip showed last, so each opening of SNFolio
    * moves on to the next one, across restarts too.
